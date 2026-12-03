@@ -12,11 +12,30 @@ interface Props {
 const className = Astro.props.class;
 const style = Astro.props.style;
 
-const categoryTree = await getDocsCategoryTree(Astro.currentLocale);
+function pruneCategoryTree(nodes: any[]): any[] {
+	return nodes.map((node) => {
+		const pruned: Record<string, any> = {
+			type: node.type,
+			name: node.name,
+		};
+		if (node.folderName && node.folderName !== node.name) {
+			pruned.folderName = node.folderName;
+		}
+		if (node.url) {
+			pruned.url = node.url;
+		}
+		if (node.children?.length) {
+			pruned.children = pruneCategoryTree(node.children);
+		}
+		return pruned;
+	});
+}
+
+const categoryTree = pruneCategoryTree(await getDocsCategoryTree(Astro.currentLocale));
 ---
 
 <WidgetLayout name={i18n(I18nKey.docsDirectory, Astro.currentLocale)} id="docs-directory" isCollapsed={false}
                 class={className} style={style}
 >
-	<DocsDirectory client:load categories={categoryTree} lang={Astro.currentLocale} currentUrl={Astro.url.pathname} />
+	<DocsDirectory client:idle categories={categoryTree} lang={Astro.currentLocale} currentUrl={Astro.url.pathname} />
 </WidgetLayout>

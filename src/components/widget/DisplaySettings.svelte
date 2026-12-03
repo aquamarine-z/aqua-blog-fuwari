@@ -2,6 +2,7 @@
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
+import "@utils/register-icons";
 import { getDefaultHue, getHue, setHue } from "@utils/setting-utils";
 import { siteConfig } from "../../config";
 
@@ -39,11 +40,6 @@ function selectHue(h: number) {
 	hue = h;
 	displayHue = h;
 	setHue(h);
-}
-
-let timeout: any;
-$: if (hue || hue === 0) {
-	setHue(hue);
 }
 </script>
 

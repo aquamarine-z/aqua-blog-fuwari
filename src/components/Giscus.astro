@@ -13,7 +13,7 @@ if (lang === "el") {
 }
 ---
 <div class="giscus-container mt-10">
-  <div class="giscus" id="giscus-container"></div>
+  <div class="giscus min-h-[1px]" id="giscus-container"></div>
   <script is:inline define:vars={{ config: giscusConfig, term, lang }}>
     function getGiscusTheme() {
       const isDark = document.documentElement.classList.contains('dark');
@@ -44,7 +44,13 @@ if (lang === "el") {
       return 'data:text/css;base64,' + btoa(css);
     }
 
+    let hasLoadedGiscus = false;
     function loadGiscus() {
+      if (hasLoadedGiscus) return;
+      const container = document.getElementById('giscus-container');
+      if (!container || !container.isConnected) return;
+      hasLoadedGiscus = true;
+
       const theme = getGiscusTheme();
       const script = document.createElement('script');
       script.src = 'https://giscus.app/client.js';
@@ -65,18 +71,37 @@ if (lang === "el") {
       script.setAttribute('data-loading', config.loading);
       script.setAttribute('crossorigin', 'anonymous');
       script.async = true;
-      
-      const container = document.getElementById('giscus-container');
-      if (container) {
-        container.appendChild(script);
-      }
+
+      container.appendChild(script);
     }
 
-    loadGiscus();
+    const giscusContainer = document.getElementById('giscus-container');
+    let giscusIntersectionObserver = null;
+    if (giscusContainer) {
+      if ('IntersectionObserver' in window) {
+        giscusIntersectionObserver = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+              giscusIntersectionObserver?.disconnect();
+              giscusIntersectionObserver = null;
+              loadGiscus();
+            }
+          },
+          { rootMargin: '800px 0px' }
+        );
+        giscusIntersectionObserver.observe(giscusContainer);
+      } else {
+        loadGiscus();
+      }
+    }
 
     // Listen for theme changes to dynamically update Giscus theme
     let lastGiscusDarkMode = document.documentElement.classList.contains('dark');
     const observer = new MutationObserver((mutations) => {
+      if (!giscusContainer || !giscusContainer.isConnected) {
+        observer.disconnect();
+        return;
+      }
       const currentDarkMode = document.documentElement.classList.contains('dark');
       const darkModeChanged = currentDarkMode !== lastGiscusDarkMode;
       const hueChanged = mutations.some((mutation) => mutation.attributeName === 'style');
@@ -92,5 +117,20 @@ if (lang === "el") {
       }
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+
+    const cleanupGiscusObservers = () => {
+      if (!giscusContainer || !giscusContainer.isConnected) {
+        giscusIntersectionObserver?.disconnect();
+        giscusIntersectionObserver = null;
+        observer.disconnect();
+      }
+    };
+    if (window.swup) {
+      window.swup.hooks.on('content:replace', cleanupGiscusObservers, { once: true });
+    } else {
+      document.addEventListener('swup:enable', () => {
+        window.swup?.hooks?.on?.('content:replace', cleanupGiscusObservers, { once: true });
+      }, { once: true });
+    }
   </script>
 </div>

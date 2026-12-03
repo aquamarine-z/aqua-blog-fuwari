@@ -2,6 +2,7 @@
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
+import "@utils/register-icons";
 import { url } from "@utils/url-utils.ts";
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
@@ -33,7 +34,14 @@ const fakeResult: SearchResult[] = [
 	},
 ];
 
+const triggerPagefindLoad = () => {
+	if (import.meta.env.PROD && !pagefindLoaded) {
+		(window as any).__ensurePagefind?.();
+	}
+};
+
 const togglePanel = () => {
+	triggerPagefindLoad();
 	const panel = document.getElementById("search-panel");
 	panel?.classList.toggle("float-panel-closed");
 };
@@ -106,24 +114,15 @@ onMount(() => {
 		);
 		initializeSearch();
 	} else {
+		if (typeof window !== "undefined" && (window as any).pagefind) {
+			initializeSearch();
+		}
 		document.addEventListener("pagefindready", () => {
-			console.log("Pagefind ready event received.");
 			initializeSearch();
 		});
 		document.addEventListener("pagefindloaderror", () => {
-			console.warn(
-				"Pagefind load error event received. Search functionality will be limited.",
-			);
 			initializeSearch(); // Initialize with pagefindLoaded as false
 		});
-
-		// Fallback in case events are not caught or pagefind is already loaded by the time this script runs
-		setTimeout(() => {
-			if (!initialized) {
-				console.log("Fallback: Initializing search after timeout.");
-				initializeSearch();
-			}
-		}, 2000); // Adjust timeout as needed
 	}
 });
 
@@ -146,7 +145,7 @@ $: if (initialized && keywordMobile) {
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
 ">
     <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-    <input placeholder="{i18n(I18nKey.search, lang)}" bind:value={keywordDesktop} on:focus={() => search(keywordDesktop, true)}
+    <input placeholder="{i18n(I18nKey.search, lang)}" bind:value={keywordDesktop} on:focus={() => { triggerPagefindLoad(); search(keywordDesktop, true); }} on:input={triggerPagefindLoad}
            class="transition-all pl-10 text-sm bg-transparent outline-0
          h-full w-40 active:w-60 focus:w-60 text-black/50 dark:text-white/50"
     >
@@ -168,7 +167,7 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
   ">
         <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-        <input placeholder="{i18n(I18nKey.search, lang)}" bind:value={keywordMobile}
+        <input placeholder="{i18n(I18nKey.search, lang)}" bind:value={keywordMobile} on:focus={triggerPagefindLoad} on:input={triggerPagefindLoad}
                class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
                focus:w-60 text-black/50 dark:text-white/50"
         >

@@ -103,6 +103,11 @@ function toggleCategory(node) {
 let cleanupUrlListener = () => {};
 
 onMount(() => {
+	if (typeof window !== "undefined" && window.location.pathname && window.location.pathname !== activeUrl) {
+		activeUrl = window.location.pathname;
+		expandedCategories = expandActive(categories, activeUrl);
+	}
+
 	if (!listenForUrlUpdates) return;
 
 	const updateUrl = async (event) => {
@@ -226,7 +231,7 @@ onDestroy(() => {
         border: none;
         background: none;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: color 0.15s ease, background-color 0.15s ease, padding-left 0.15s ease;
         color: oklch(0.45 0 0);
         font-size: 0.9rem;
         font-weight: 600;
@@ -346,7 +351,7 @@ onDestroy(() => {
         color: oklch(0.55 0 0);
         font-size: 0.8rem;
         line-height: 1.3;
-        transition: all 0.15s ease;
+        transition: color 0.15s ease, background-color 0.15s ease, padding-left 0.15s ease;
         max-width: 100%;
         box-sizing: border-box;
         min-width: 0;

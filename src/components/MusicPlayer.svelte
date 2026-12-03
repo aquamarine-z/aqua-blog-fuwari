@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { musicStore } from '../stores/musicStore';
   import Icon from '@iconify/svelte';
+  import '@utils/register-icons';
   import { url } from '../utils/url-utils';
   import { fade, fly } from 'svelte/transition';
   import I18nKey from '../i18n/i18nKey';
@@ -44,53 +45,55 @@
     }
   });
 
+  let currentSrc = '';
+
+  function ensureAudioLoaded(autoPlay = false) {
+    const currentTrack = $store.playlist[$store.currentTrackIndex];
+    const nextSrc = currentTrack ? url(currentTrack.src) : '';
+    if (!audioRef || !nextSrc) return;
+    if (currentSrc !== nextSrc) {
+      currentSrc = nextSrc;
+      audioRef.src = nextSrc;
+      audioRef.load();
+    }
+    if (autoPlay && audioRef.paused) {
+      audioRef.play().catch(() => {
+        musicStore.getState().setPlaying(false);
+      });
+    }
+  }
+
   onMount(() => {
     if (audioRef) {
       audioRef.volume = $store.volume;
-      const currentTrack = $store.playlist[$store.currentTrackIndex];
-      if (currentTrack) {
-        audioRef.src = url(currentTrack.src);
-      }
-      
-      // Attempt play on mount if active (subject to browser policies)
+
+      // Attempt play on mount only if active (subject to browser policies)
       if ($store.isPlaying) {
-        audioRef.play().catch(() => {
-          musicStore.getState().setPlaying(false);
-        });
+        ensureAudioLoaded(true);
       }
     }
     
     window.addEventListener('click', handleClickOutside);
   });
 
-  // Keep audio ref properties in sync with store playing/volume states
+  // Keep audio ref properties in sync with store playing/volume/track states lazily
   $: if (audioRef) {
-    if ($store.isPlaying && audioRef.paused) {
-      audioRef.play().catch(() => {
-        musicStore.getState().setPlaying(false);
-      });
-    } else if (!$store.isPlaying && !audioRef.paused) {
-      audioRef.pause();
-    }
-
     if (audioRef.volume !== $store.volume) {
       audioRef.volume = $store.volume;
     }
-  }
 
-  // Handle Track Changes
-  let currentSrc = '';
-  $: {
     const currentTrack = $store.playlist[$store.currentTrackIndex];
     const nextSrc = currentTrack ? url(currentTrack.src) : '';
-    if (audioRef && nextSrc && currentSrc !== nextSrc) {
-      currentSrc = nextSrc;
-      audioRef.src = nextSrc;
-      audioRef.load();
-      if ($store.isPlaying) {
-        audioRef.play().catch(() => {
-          musicStore.getState().setPlaying(false);
-        });
+
+    if ($store.isPlaying) {
+      ensureAudioLoaded(true);
+    } else {
+      if (!audioRef.paused) {
+        audioRef.pause();
+      }
+      if ((showCard || currentSrc) && nextSrc && currentSrc !== nextSrc) {
+        currentSrc = nextSrc;
+        audioRef.src = nextSrc;
       }
     }
   }
@@ -264,6 +267,7 @@
 <!-- Audio Element -->
 <audio 
   bind:this={audioRef}
+  preload="none"
   on:timeupdate={handleTimeUpdate}
   on:durationchange={handleDurationChange}
   on:ended={handleEnded}

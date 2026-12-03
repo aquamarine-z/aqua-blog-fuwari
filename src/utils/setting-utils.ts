@@ -18,12 +18,14 @@ export function getHue(): number {
 }
 
 export function setHue(hue: number): void {
-	localStorage.setItem("hue", String(hue));
-	const r = document.querySelector(":root") as HTMLElement;
-	if (!r) {
-		return;
+	const hueStr = String(hue);
+	if (localStorage.getItem("hue") !== hueStr) {
+		localStorage.setItem("hue", hueStr);
 	}
-	r.style.setProperty("--hue", String(hue));
+	const r = document.documentElement;
+	if (r.style.getPropertyValue("--hue").trim() !== hueStr) {
+		r.style.setProperty("--hue", hueStr);
+	}
 }
 
 let themeChangeId = 0;
@@ -46,11 +48,13 @@ function shouldUseDarkMode(theme: LIGHT_DARK_MODE): boolean {
 }
 
 function applyThemeState(isDark: boolean): void {
-	document.documentElement.classList.toggle("dark", isDark);
-	document.documentElement.setAttribute(
-		"data-theme",
-		expressiveCodeConfig.theme,
-	);
+	const root = document.documentElement;
+	if (root.classList.contains("dark") !== isDark) {
+		root.classList.toggle("dark", isDark);
+	}
+	if (root.getAttribute("data-theme") !== expressiveCodeConfig.theme) {
+		root.setAttribute("data-theme", expressiveCodeConfig.theme);
+	}
 }
 
 function dispatchThemeChanged(theme: LIGHT_DARK_MODE): void {
@@ -66,7 +70,9 @@ export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
 	const isDark = shouldUseDarkMode(theme);
 	cancelFallbackThemeChange();
 	if (root.classList.contains("dark") === isDark) {
-		root.setAttribute("data-theme", expressiveCodeConfig.theme);
+		if (root.getAttribute("data-theme") !== expressiveCodeConfig.theme) {
+			root.setAttribute("data-theme", expressiveCodeConfig.theme);
+		}
 		return;
 	}
 

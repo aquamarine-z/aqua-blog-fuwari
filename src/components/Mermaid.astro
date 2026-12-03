@@ -8,7 +8,7 @@ const { code } = Astro.props;
 
 <div class="relative group mermaid-wrapper my-4">
 	<div class="mermaid-block flex justify-center bg-[var(--card-bg)] rounded-xl p-4 md:p-6 border border-black/10 dark:border-white/5 shadow-md overflow-x-auto" data-mermaid-code={code}>
-		<div class="animate-pulse w-full h-32 flex items-center justify-center text-sm text-[var(--text-color-light)]">
+		<div class="w-full min-h-[16rem] flex items-center justify-center text-sm text-[var(--text-color-light)]">
 			Rendering diagram...
 		</div>
 	</div>
@@ -26,7 +26,7 @@ const { code } = Astro.props;
 <style is:global>
 .mermaid-wrapper {
 	content-visibility: auto;
-	contain-intrinsic-size: auto 250px;
+	contain-intrinsic-size: auto 320px;
 }
 .mermaid-block,
 .mermaid-block * {
@@ -35,91 +35,163 @@ const { code } = Astro.props;
 </style>
 
 <script>
-	let mermaidInstance = null;
+	let mermaidInstance: any = null;
+	let mermaidPromise: Promise<any> | null = null;
+	let initializedTheme: string | null = null;
+	let mermaidObserver: IntersectionObserver | null = null;
+	let renderQueue: Array<{ block: HTMLElement; gen: number }> = [];
+	let queuedBlocks = new WeakSet<HTMLElement>();
+	let isProcessingQueue = false;
+	let pageGeneration = 0;
+
+	function yieldToMain(): Promise<void> {
+		const schedulerApi = (globalThis as any).scheduler;
+		if (schedulerApi && typeof schedulerApi.yield === "function") {
+			return schedulerApi.yield();
+		}
+		return new Promise((resolve) => setTimeout(resolve, 0));
+	}
 
 	async function getMermaid() {
-		if (!mermaidInstance) {
-			const { default: mermaid } = await import("mermaid");
-			mermaidInstance = mermaid;
+		if (mermaidInstance) return mermaidInstance;
+		if (!mermaidPromise) {
+			mermaidPromise = import("mermaid").then(({ default: mermaid }) => {
+				mermaidInstance = mermaid;
+				return mermaid;
+			});
 		}
-		return mermaidInstance;
+		return mermaidPromise;
+	}
+
+	function ensureMermaidTheme(mermaid: any, isDark: boolean) {
+		const targetTheme = isDark ? "dark" : "default";
+		if (initializedTheme === targetTheme) return;
+		initializedTheme = targetTheme;
+		mermaid.initialize({
+			startOnLoad: false,
+			theme: targetTheme,
+			securityLevel: "loose",
+			suppressErrors: true,
+			parseError: (err: unknown) => {
+				console.warn("Mermaid syntax error:", err);
+			}
+		});
+	}
+
+	async function renderSingleBlock(block: HTMLElement, gen: number) {
+		if (gen !== pageGeneration || !block.isConnected) return;
+		const code = block.getAttribute("data-mermaid-code");
+		if (!code) return;
+
+		const mermaid = await getMermaid();
+		if (gen !== pageGeneration || !block.isConnected) return;
+
+		const isDark = document.documentElement.classList.contains("dark");
+		ensureMermaidTheme(mermaid, isDark);
+
+		const id = `mermaid-${Math.random().toString(36).substring(2, 9)}`;
+		try {
+			const { svg } = await mermaid.render(id, code);
+			if (gen !== pageGeneration || !block.isConnected) return;
+			block.setAttribute("data-processed", "true");
+			if (svg.includes('id="mermaid-error') || svg.includes('class="error') || svg.includes('Syntax error')) {
+				block.innerHTML = `<div class="text-red-500 text-sm p-4 bg-red-100 dark:bg-red-950 border border-red-200 dark:border-red-900 rounded-xl font-mono whitespace-pre-wrap">Mermaid Syntax Error: Please check your diagram syntax.</div>`;
+			} else {
+				block.innerHTML = svg;
+			}
+		} catch (err) {
+			if (gen !== pageGeneration || !block.isConnected) return;
+			console.error("Failed to render Mermaid diagram:", err);
+			block.innerHTML = `<div class="text-red-500 text-sm p-4 bg-red-100 dark:bg-red-950 border border-red-200 dark:border-red-900 rounded-xl font-mono whitespace-pre-wrap">Error: ${err}</div>`;
+		}
+	}
+
+	async function processRenderQueue() {
+		if (isProcessingQueue) return;
+		isProcessingQueue = true;
+		try {
+			while (renderQueue.length > 0) {
+				const item = renderQueue.shift()!;
+				queuedBlocks.delete(item.block);
+				if (item.gen !== pageGeneration || !item.block.isConnected) continue;
+				await renderSingleBlock(item.block, item.gen);
+				if (renderQueue.length > 0) {
+					await yieldToMain();
+				}
+			}
+		} finally {
+			isProcessingQueue = false;
+			if (renderQueue.length > 0) {
+				void processRenderQueue();
+			}
+		}
+	}
+
+	function enqueueBlock(block: HTMLElement, gen: number) {
+		if (queuedBlocks.has(block)) return;
+		queuedBlocks.add(block);
+		renderQueue.push({ block, gen });
+		void processRenderQueue();
+	}
+
+	function cleanupMermaid() {
+		pageGeneration++;
+		renderQueue = [];
+		queuedBlocks = new WeakSet<HTMLElement>();
+		if (mermaidObserver) {
+			mermaidObserver.disconnect();
+			mermaidObserver = null;
+		}
 	}
 
 	async function renderMermaid() {
-		const blocks = document.querySelectorAll(".mermaid-block:not([data-processed])");
+		cleanupMermaid();
+		const blocks = document.querySelectorAll<HTMLElement>(".mermaid-block:not([data-processed])");
 		if (blocks.length === 0) return;
 
-		// Use IntersectionObserver to lazy load and render when visible
-		const observer = new IntersectionObserver((entries, observer) => {
-			entries.forEach(async (entry) => {
+		const gen = pageGeneration;
+		const idlePreload = () => {
+			if (gen !== pageGeneration) return;
+			void getMermaid();
+		};
+		const scheduleIdlePreload = () => {
+			if (gen !== pageGeneration) return;
+			if ("requestIdleCallback" in window) {
+				window.requestIdleCallback(idlePreload, { timeout: 4000 });
+			} else {
+				setTimeout(idlePreload, 1500);
+			}
+		};
+		if (document.readyState === "complete") {
+			scheduleIdlePreload();
+		} else {
+			window.addEventListener("load", scheduleIdlePreload, { once: true });
+		}
+
+		// Use IntersectionObserver to lazy load and queue diagram renders one by one
+		mermaidObserver = new IntersectionObserver((entries, observer) => {
+			for (const entry of entries) {
 				if (entry.isIntersecting) {
 					const block = entry.target as HTMLElement;
 					observer.unobserve(block);
-
-					const code = block.getAttribute("data-mermaid-code");
-					if (!code) return;
-
-					const mermaid = await getMermaid();
-					const isDark = document.documentElement.classList.contains("dark");
-					mermaid.initialize({
-						startOnLoad: false,
-						theme: isDark ? "dark" : "default",
-						securityLevel: "loose",
-						suppressErrors: true,
-						parseError: (err) => {
-							console.warn("Mermaid syntax error:", err);
-						}
-					});
-
-					const id = `mermaid-${Math.random().toString(36).substring(2, 9)}`;
-					try {
-						const { svg } = await mermaid.render(id, code);
-						block.setAttribute("data-processed", "true");
-						if (svg.includes('id="mermaid-error') || svg.includes('class="error') || svg.includes('Syntax error')) {
-							block.innerHTML = `<div class="text-red-500 text-sm p-4 bg-red-100 dark:bg-red-950 border border-red-200 dark:border-red-900 rounded-xl font-mono whitespace-pre-wrap">Mermaid Syntax Error: Please check your diagram syntax.</div>`;
-						} else {
-							block.innerHTML = svg;
-						}
-					} catch (err) {
-						console.error("Failed to render Mermaid diagram:", err);
-						block.innerHTML = `<div class="text-red-500 text-sm p-4 bg-red-100 dark:bg-red-950 border border-red-200 dark:border-red-900 rounded-xl font-mono whitespace-pre-wrap">Error: ${err}</div>`;
-					}
+					enqueueBlock(block, gen);
 				}
-			});
+			}
 		}, {
-			rootMargin: "200px 0px", // Trigger 200px before entering viewport
+			rootMargin: "600px 0px",
 		});
 
-		blocks.forEach(block => observer.observe(block));
+		blocks.forEach((block) => mermaidObserver!.observe(block));
 	}
 
-	// Force re-render all diagrams (e.g. on theme changes)
+	// Force re-render only already-processed diagrams (e.g. on theme changes)
 	async function forceRenderAllMermaid() {
-		const blocks = document.querySelectorAll(".mermaid-block");
+		const blocks = document.querySelectorAll<HTMLElement>(".mermaid-block[data-processed='true']");
 		if (blocks.length === 0) return;
 
-		const mermaid = await getMermaid();
-		const isDark = document.documentElement.classList.contains("dark");
-		mermaid.initialize({
-			startOnLoad: false,
-			theme: isDark ? "dark" : "default",
-			securityLevel: "loose",
-			suppressErrors: true,
-		});
-
-		for (const block of blocks) {
-			const code = block.getAttribute("data-mermaid-code");
-			if (!code) continue;
-
-			const id = `mermaid-${Math.random().toString(36).substring(2, 9)}`;
-			try {
-				const { svg } = await mermaid.render(id, code);
-				block.innerHTML = svg;
-				block.setAttribute("data-processed", "true");
-			} catch (err) {
-				console.error("Failed to re-render Mermaid diagram:", err);
-			}
-		}
+		initializedTheme = null;
+		const gen = pageGeneration;
+		blocks.forEach((block) => enqueueBlock(block, gen));
 	}
 
 	// Initial load
@@ -131,12 +203,14 @@ const { code } = Astro.props;
 	}
 
 	// Swup hooks for page transitions
-	if (window.swup) {
+	const registerMermaidSwupHooks = () => {
+		window.swup.hooks.on("content:replace", cleanupMermaid);
 		window.swup.hooks.on("page:view", renderMermaid);
+	};
+	if (window.swup) {
+		registerMermaidSwupHooks();
 	} else {
-		document.addEventListener("swup:enable", () => {
-			window.swup.hooks.on("page:view", renderMermaid);
-		});
+		document.addEventListener("swup:enable", registerMermaidSwupHooks);
 	}
 
 	// Fullscreen Modal for Mermaid Diagrams

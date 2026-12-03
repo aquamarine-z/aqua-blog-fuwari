@@ -88,11 +88,11 @@ const isDocs =
             </a>}
 
 
-            <SideBar class={`mb-4 ${isDocs ? 'row-start-1 row-end-2' : 'row-start-2 row-end-3'} col-span-2 lg:row-start-1 lg:row-end-2 lg:col-span-1 lg:max-w-[17.5rem] onload-animation min-w-0`} headings={headings}></SideBar>
+            <SideBar class={`mb-4 ${isDocs ? 'row-start-1 row-end-2' : 'row-start-2 row-end-3'} col-span-2 lg:row-start-1 lg:row-end-2 lg:col-span-1 lg:max-w-[17.5rem] ${isDocs && setOGTypeArticle ? '' : 'onload-animation'} min-w-0`} headings={headings}></SideBar>
 
             <main id="swup-container" style="scroll-margin-top: 80px;" class={`transition-swup-fade relative col-span-2 lg:col-span-1 overflow-hidden min-h-screen ${isDocs ? 'row-start-2 row-end-3 lg:row-start-1 lg:row-end-2' : ''}`}>
                 <div id="swup-mobile-scroll-target" class="absolute -top-20 pointer-events-none"></div>
-                <div id="content-wrapper" class="onload-animation">
+                <div id="content-wrapper" class={setOGTypeArticle ? undefined : "onload-animation"}>
                     <!-- the overflow-hidden here prevent long text break the layout-->
                     <!-- make id different from windows.swup global property -->
                     <slot></slot>
@@ -142,7 +142,7 @@ const isDocs =
 <div id="mobile-toc-container" class="block 2xl:hidden transition-swup-fade">
     {siteConfig.toc.enable && headings && headings.length > 0 && <mobile-toc class="fixed bottom-6 right-6 z-50" style="touch-action: none;">
         <!-- Popup -->
-        <div class="popup opacity-0 scale-90 pointer-events-none absolute bottom-14 right-0 w-64 bg-[var(--card-bg)] shadow-none border-[2px] border-[var(--line-divider)] rounded-xl z-50 toc-scroll-container max-h-[60vh] overflow-y-auto hide-scrollbar origin-bottom-right transition-all duration-300" style="transition-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+        <div class="popup opacity-0 scale-90 pointer-events-none absolute bottom-14 right-0 w-64 bg-[var(--card-bg)] shadow-none border-[2px] border-[var(--line-divider)] rounded-xl z-50 toc-scroll-container max-h-[60vh] overflow-y-auto hide-scrollbar origin-bottom-right transition-[opacity,transform] duration-300" style="transition-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.275);">
             <div class="p-4">
                 <TOC headings={headings}></TOC>
             </div>
@@ -220,43 +220,57 @@ const isDocs =
                 this.style.top = `${Math.max(0, Math.min(newY, maxY))}px`;
             };
 
+            let _cleanupListeners: (() => void) | null = null;
+
+            const setOpenState = (open: boolean) => {
+                isOpen = open;
+                this.dataset.open = open ? 'true' : 'false';
+                if (open) {
+                    const rect = this.getBoundingClientRect();
+                    let originY = 'bottom';
+                    let originX = 'right';
+
+                    if (rect.top < 300) {
+                        popup.style.bottom = 'auto';
+                        popup.style.top = '3.5rem';
+                        originY = 'top';
+                    } else {
+                        popup.style.bottom = '3.5rem';
+                        popup.style.top = 'auto';
+                        originY = 'bottom';
+                    }
+
+                    if (rect.left < 150) {
+                        popup.style.right = 'auto';
+                        popup.style.left = '0';
+                        originX = 'left';
+                    } else {
+                        popup.style.right = '0';
+                        popup.style.left = 'auto';
+                        originX = 'right';
+                    }
+
+                    popup.style.transformOrigin = `${originY} ${originX}`;
+                    popup.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+                } else {
+                    popup.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+                }
+                this.dispatchEvent(new CustomEvent('mobile-toc:toggle', { detail: { open } }));
+            };
+
             const onPointerUp = (e) => {
                 if (!isDragging) return;
                 isDragging = false;
                 btn.releasePointerCapture(e.pointerId);
-                
+
                 if (!hasMoved) {
-                    isOpen = !isOpen;
-                    if (isOpen) {
-                        const rect = this.getBoundingClientRect();
-                        let originY = 'bottom';
-                        let originX = 'right';
-                        
-                        if (rect.top < 300) {
-                            popup.style.bottom = 'auto';
-                            popup.style.top = '3.5rem';
-                            originY = 'top';
-                        } else {
-                            popup.style.bottom = '3.5rem';
-                            popup.style.top = 'auto';
-                            originY = 'bottom';
-                        }
-                        
-                        if (rect.left < 150) {
-                            popup.style.right = 'auto';
-                            popup.style.left = '0';
-                            originX = 'left';
-                        } else {
-                            popup.style.right = '0';
-                            popup.style.left = 'auto';
-                            originX = 'right';
-                        }
-                        
-                        popup.style.transformOrigin = `${originY} ${originX}`;
-                        popup.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
-                    } else {
-                        popup.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
-                    }
+                    setOpenState(!isOpen);
+                }
+            };
+
+            const onDocClick = (e) => {
+                if (!this.contains(e.target) && isOpen) {
+                    setOpenState(false);
                 }
             };
 
@@ -264,13 +278,22 @@ const isDocs =
             btn.addEventListener('pointermove', onPointerMove);
             btn.addEventListener('pointerup', onPointerUp);
             btn.addEventListener('pointercancel', onPointerUp);
+            document.addEventListener('click', onDocClick);
 
-            document.addEventListener('click', (e) => {
-                if (!this.contains(e.target) && isOpen) {
-                    isOpen = false;
-                    popup.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
-                }
-            });
+            _cleanupListeners = () => {
+                window.removeEventListener('resize', updateBoundary);
+                btn.removeEventListener('pointerdown', onPointerDown);
+                btn.removeEventListener('pointermove', onPointerMove);
+                btn.removeEventListener('pointerup', onPointerUp);
+                btn.removeEventListener('pointercancel', onPointerUp);
+                document.removeEventListener('click', onDocClick);
+            };
+            (this as any)._cleanupListeners = _cleanupListeners;
+        }
+
+        disconnectedCallback() {
+            (this as any)._cleanupListeners?.();
+            (this as any)._cleanupListeners = null;
         }
     }
     if (!customElements.get('mobile-toc')) {

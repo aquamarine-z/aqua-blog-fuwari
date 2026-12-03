@@ -78,6 +78,10 @@ class TableOfContents extends HTMLElement {
     geometryDirty = true;
     articleEl: HTMLElement | null = null;
     animatedHeightTargets = new Set<EventTarget>();
+    isInitialized = false;
+    isObserving = false;
+    desktopMediaQuery: MediaQueryList | null = null;
+    mobileTocHost: HTMLElement | null = null;
     resizeObserver = new ResizeObserver(() => {
         this.geometryDirty = true;
     });
@@ -88,6 +92,60 @@ class TableOfContents extends HTMLElement {
             this.markVisibleSection, { threshold: 0 }
         );
     };
+
+    isActiveViewportOrPopup(): boolean {
+        if (this.mobileTocHost) {
+            return this.mobileTocHost.dataset.open === "true";
+        }
+        return this.desktopMediaQuery ? this.desktopMediaQuery.matches : window.innerWidth >= 1536;
+    }
+
+    handleDesktopMediaChange = (event: MediaQueryListEvent) => {
+        if (event.matches) {
+            this.activate();
+        } else {
+            this.deactivate();
+        }
+    };
+
+    handleMobileTocToggle = (event: Event) => {
+        const customEvent = event as CustomEvent<{ open?: boolean }>;
+        if (customEvent.detail?.open) {
+            this.activate();
+        } else {
+            this.deactivate();
+        }
+    };
+
+    activate() {
+        if (!this.isInitialized) {
+            this.init();
+            return;
+        }
+        if (!this.isObserving && this.sections.length > 0) {
+            this.sections.forEach((section) => {
+                if (section) this.observer.observe(section);
+            });
+            this.resizeObserver.observe(this);
+            this.isObserving = true;
+        }
+        this.geometryDirty = true;
+        this.active.fill(false);
+        this.fallback();
+        this.update();
+    }
+
+    deactivate() {
+        if (this.updateFrameId !== null) {
+            cancelAnimationFrame(this.updateFrameId);
+            this.updateFrameId = null;
+        }
+        if (this.isObserving) {
+            this.observer.disconnect();
+            this.resizeObserver.disconnect();
+            this.isObserving = false;
+        }
+    }
 
     markVisibleSection = (entries: IntersectionObserverEntry[]) => {
         entries.forEach((entry) => {
@@ -145,12 +203,14 @@ class TableOfContents extends HTMLElement {
     };
 
     update = () => {
+        if (!this.isActiveViewportOrPopup()) return;
         if (this.animatedHeightTargets.size > 0) return;
         if (this.updateFrameId !== null) return;
 
         this.updateFrameId = requestAnimationFrame(() => {
             this.updateFrameId = null;
 
+            if (!this.isActiveViewportOrPopup()) return;
             if (this.animatedHeightTargets.size > 0) return;
             if (!this.active.includes(true)) this.fallback();
 
@@ -244,10 +304,23 @@ class TableOfContents extends HTMLElement {
     };
 
     connectedCallback() {
-        let initialized = false;
-        const init = () => {
-            if (initialized) return;
-            initialized = true;
+        this.mobileTocHost = this.closest('mobile-toc');
+        if (this.mobileTocHost) {
+            this.mobileTocHost.addEventListener('mobile-toc:toggle', this.handleMobileTocToggle);
+            if (!this.isActiveViewportOrPopup()) {
+                return;
+            }
+        } else {
+            this.desktopMediaQuery = window.matchMedia('(min-width: 1536px)');
+            this.desktopMediaQuery.addEventListener('change', this.handleDesktopMediaChange);
+            if (!this.desktopMediaQuery.matches) {
+                return;
+            }
+        }
+
+        const startInit = () => {
+            if (this.isInitialized || !this.isConnected) return;
+            if (!this.isActiveViewportOrPopup()) return;
             this.init();
         };
 
@@ -255,20 +328,21 @@ class TableOfContents extends HTMLElement {
         if (element) {
             const animations = element.getAnimations();
             if (animations && animations.length > 0) {
-                Promise.all(animations.map(a => a.finished)).then(init).catch(init);
-            } else {
-                element.addEventListener('animationend', init, { once: true });
+                Promise.all(animations.map(a => a.finished)).then(startInit).catch(startInit);
+                setTimeout(startInit, 500);
+                return;
             }
         }
-        // Fallback: always init after 500ms max to prevent getting stuck
-        setTimeout(init, 500);
+        requestAnimationFrame(startInit);
     };
 
     init() {
+        if (this.isInitialized) return;
         this.tocEl = this.closest('.toc-scroll-container') || this.parentElement; // The container that scrolls
 
         if (!this.tocEl) return;
 
+        this.isInitialized = true;
         this.tocEl.addEventListener("click", this.handleAnchorClick, {
             capture: true,
         });
@@ -301,29 +375,29 @@ class TableOfContents extends HTMLElement {
         this.articleEl?.addEventListener('transitioncancel', this.handleArticleTransitionEnd);
         this.resizeObserver.observe(this);
 
-        this.sections.forEach((section) =>
-            this.observer.observe(section)
-        );
+        this.sections.forEach((section) => {
+            if (section) this.observer.observe(section);
+        });
+        this.isObserving = true;
 
         this.fallback();
         this.update();
     };
 
     disconnectedCallback() {
-        if (this.updateFrameId !== null) {
-            cancelAnimationFrame(this.updateFrameId);
-            this.updateFrameId = null;
-        }
-        this.sections.forEach((section) =>
-            this.observer.unobserve(section)
-        );
+        this.deactivate();
+        this.desktopMediaQuery?.removeEventListener('change', this.handleDesktopMediaChange);
+        this.mobileTocHost?.removeEventListener('mobile-toc:toggle', this.handleMobileTocToggle);
         this.observer.disconnect();
         this.resizeObserver.disconnect();
         this.articleEl?.removeEventListener('transitionrun', this.handleArticleTransitionRun);
         this.articleEl?.removeEventListener('transitionend', this.handleArticleTransitionEnd);
         this.articleEl?.removeEventListener('transitioncancel', this.handleArticleTransitionEnd);
         this.animatedHeightTargets.clear();
-        this.tocEl?.removeEventListener("click", this.handleAnchorClick);
+        this.tocEl?.removeEventListener("click", this.handleAnchorClick, {
+            capture: true,
+        });
+        this.isInitialized = false;
     };
 }
 
