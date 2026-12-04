@@ -1,0 +1,53 @@
+---
+import { getRemotionMeta } from "@/remotion/registry";
+import type { RemotionChapter } from "@/remotion/types";
+import RemotionPlayer from "./react/RemotionPlayer";
+
+interface Props {
+	id: string;
+	title?: string;
+	subtitle?: string;
+	badge?: string;
+	stageBg?: string;
+	inputProps?: Record<string, unknown>;
+	durationInFrames?: number;
+	fps?: number;
+	width?: number;
+	height?: number;
+	chapters?: RemotionChapter[];
+	loop?: boolean;
+	autoPlay?: boolean;
+	muted?: boolean;
+	playbackRate?: number;
+	showControls?: boolean;
+	nativeControls?: boolean;
+	showChapters?: boolean;
+	class?: string;
+}
+
+const { class: className, id, ...rest } = Astro.props;
+const meta = getRemotionMeta(id);
+---
+
+<RemotionPlayer
+	client:visible
+	id={id}
+	title={rest.title ?? meta?.title}
+	subtitle={rest.subtitle ?? meta?.subtitle}
+	badge={rest.badge ?? meta?.badge}
+	stageBg={rest.stageBg ?? meta?.stageBg}
+	durationInFrames={rest.durationInFrames ?? meta?.durationInFrames}
+	fps={rest.fps ?? meta?.fps}
+	width={rest.width ?? meta?.width}
+	height={rest.height ?? meta?.height}
+	chapters={rest.chapters ?? meta?.chapters}
+	inputProps={rest.inputProps}
+	loop={rest.loop}
+	autoPlay={rest.autoPlay}
+	muted={rest.muted}
+	playbackRate={rest.playbackRate}
+	showControls={rest.showControls}
+	nativeControls={rest.nativeControls}
+	showChapters={rest.showChapters}
+	className={className}
+/>

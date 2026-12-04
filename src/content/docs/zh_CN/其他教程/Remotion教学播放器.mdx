@@ -1,0 +1,59 @@
+---
+title: Remotion 教学视频播放器示例
+published: 2026-12-04
+draft: false
+---
+
+import RemotionVideo from "@components/RemotionVideo.astro";
+
+# Remotion 教学视频播放器
+
+项目已集成 `remotion` 与 `@remotion/player`，并封装好了支持章节跳转、倍速调节、进度拖拽、亮暗主题自适应以及按需水合（`client:visible`）的教学视频播放器组件：
+
+* Astro 包装组件：`src/components/RemotionVideo.astro`（推荐在 `.mdx` 教学页直接使用，默认开启 `client:visible` 懒水合，避免拖慢长文首屏加载）
+* React 播放器核心：`src/components/react/RemotionPlayer.tsx`
+* 视频注册表：`src/remotion/registry.ts`（每个视频按需分包，互不阻塞）
+
+## 现场演示：D3 Data Join 动态图解
+
+下面这段演示动画由 Remotion 代码实时逐帧渲染，支持直接拖拽进度条、±1s 微调、切换 `0.5x ~ 2x` 倍速与点击下方章节标签快速跳转：
+
+<RemotionVideo id="d3-data-join" />
+
+## 如何在其它教学页使用
+
+### 方式一：在 MDX 教学页引入（推荐）
+
+只需两步即可在任意 `.mdx` 文档中嵌入可交互教学视频：
+
+1. 在 `src/remotion/compositions/` 中编写你的 Remotion 合成组件（导出 `default` 组件）。
+2. 在 `src/remotion/registry.ts` 中新增一条注册信息（指定 `id`、`durationInFrames`、`fps`、`width`、`height`、`chapters` 与 `loader`）。
+3. 在 `.mdx` 中直接嵌入：
+
+```mdx
+import RemotionVideo from "@components/RemotionVideo.astro";
+
+<RemotionVideo
+  id="d3-data-join"
+  title="自定义标题（可选）"
+  inputProps={{ lessonTitle: "传入合成组件的自定义参数" }}
+/>
+```
+
+### 方式二：在 React (`.tsx`) 组件内直接组合
+
+如果你正在编写交互式教学岛屿组件，也可以直接引入 `RemotionPlayer` 传入本地组件：
+
+```tsx
+import { RemotionPlayer } from "@components/react/RemotionPlayer";
+import MyLesson from "@/remotion/compositions/MyLesson";
+
+<RemotionPlayer
+  component={MyLesson}
+  title="自定义动画"
+  durationInFrames={300}
+  fps={30}
+  width={1280}
+  height={720}
+/>
+```
