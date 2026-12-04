@@ -6,6 +6,7 @@ import {
 	Pause,
 	Play,
 	RotateCcw,
+	RotateCw,
 	SkipBack,
 	SkipForward,
 	Volume2,
@@ -23,6 +24,7 @@ import React, {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { getRemotionEntry } from "@/remotion/registry";
 import type { RemotionChapter } from "@/remotion/types";
@@ -39,6 +41,16 @@ const renderPlayerError = ({ error }: { error: Error }) => (
 		<span>视频渲染异常：{error.message}</span>
 	</div>
 );
+
+interface FullscreenElementWithWebkit extends HTMLElement {
+	webkitRequestFullscreen?: () => Promise<void> | void;
+}
+
+interface DocumentWithWebkitFullscreen extends Document {
+	webkitFullscreenElement?: Element | null;
+	webkitFullscreenEnabled?: boolean;
+	webkitExitFullscreen?: () => Promise<void> | void;
+}
 
 export interface RemotionPlayerProps<
 	TProps extends Record<string, unknown> = Record<string, unknown>,
@@ -57,6 +69,8 @@ export interface RemotionPlayerProps<
 	badge?: string;
 	/** 动画舞台隔离底色（未传时默认 #0f172a） */
 	stageBg?: string;
+	/** 动画舞台主题强调色（未传时默认 #38bdf8） */
+	stageAccent?: string;
 	/** 总帧数 */
 	durationInFrames?: number;
 	/** 帧率 */
@@ -67,7 +81,7 @@ export interface RemotionPlayerProps<
 	height?: number;
 	/** 教学章节标记 */
 	chapters?: RemotionChapter[];
-	/** 是否循环播放，默认 true */
+	/** 是否循环播放，默认 false（播放到结尾时停留在末帧讲解处） */
 	loop?: boolean;
 	/** 是否自动播放，默认 false */
 	autoPlay?: boolean;
@@ -131,12 +145,13 @@ export function RemotionPlayer<
 	subtitle,
 	badge,
 	stageBg,
+	stageAccent,
 	durationInFrames,
 	fps,
 	width,
 	height,
 	chapters,
-	loop = true,
+	loop = false,
 	autoPlay = false,
 	muted = true,
 	playbackRate: initialPlaybackRate = 1,
@@ -150,60 +165,158 @@ export function RemotionPlayer<
 	const LazyComponent = useMemo(() => {
 		if (component) return component;
 		if (!entry) return null;
-		return React.lazy(entry.loader);
+		return React.lazy(entry.loader) as ComponentType<TProps>;
 	}, [component, entry]);
 
 	const resolvedTitle = title ?? entry?.title;
 	const resolvedSubtitle = subtitle ?? entry?.subtitle;
-	const resolvedBadge = badge ?? entry?.badge ?? "Remotion 动画";
+	const resolvedBadge = badge ?? entry?.badge ?? "教学动画";
 	const resolvedStageBg = stageBg ?? entry?.stageBg ?? "#0f172a";
+	const resolvedStageAccent = stageAccent ?? entry?.stageAccent ?? "#38bdf8";
+	const isLightStage = /^#(f|e|d)/i.test(resolvedStageBg.trim());
 	const resolvedDuration = Math.max(1, durationInFrames ?? entry?.durationInFrames ?? 300);
 	const resolvedFps = Math.max(1, fps ?? entry?.fps ?? 30);
 	const resolvedWidth = Math.max(1, width ?? entry?.width ?? 1280);
 	const resolvedHeight = Math.max(1, height ?? entry?.height ?? 720);
 	const resolvedChapters = chapters ?? entry?.chapters ?? [];
+	const maxFrame = Math.max(0, resolvedDuration - 1);
 
+	const shellRef = useRef<HTMLElement | null>(null);
+	const scrubberTrackRef = useRef<HTMLDivElement | null>(null);
 	const playerRef = useRef<PlayerRef | null>(null);
+	const resumeStateRef = useRef<{ frame: number; playing: boolean } | null>(null);
+	const isScrubbingRef = useRef(false);
+	const wasPlayingBeforeScrubRef = useRef(false);
+	const scrubCleanupRef = useRef<(() => void) | null>(null);
+	const handlingEndRef = useRef(false);
+
 	const [playerInstance, setPlayerInstance] = useState<PlayerRef | null>(null);
-	const handlePlayerRef = useCallback((instance: PlayerRef | null) => {
-		playerRef.current = instance;
-		setPlayerInstance(instance);
-	}, []);
 	const [mounted, setMounted] = useState(false);
 	const [isPlaying, setIsPlaying] = useState(autoPlay);
 	const [currentFrame, setCurrentFrame] = useState(0);
 	const [isMuted, setIsMuted] = useState(muted);
-	const [isFullscreen, setIsFullscreen] = useState(false);
+	const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+	const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
+	const [forceLandscape, setForceLandscape] = useState(false);
+	const [viewport, setViewport] = useState({ w: 1280, h: 720 });
 	const [rate, setRate] = useState(initialPlaybackRate);
+
+	const isFullscreen = isNativeFullscreen || isPseudoFullscreen;
+
+	const handlePlayerRef = useCallback((instance: PlayerRef | null) => {
+		playerRef.current = instance;
+		setPlayerInstance(instance);
+		const snap = resumeStateRef.current;
+		if (instance && snap) {
+			resumeStateRef.current = null;
+			requestAnimationFrame(() => {
+				instance.seekTo(snap.frame);
+				if (snap.playing) {
+					instance.play();
+				}
+			});
+		}
+	}, []);
 
 	useEffect(() => {
 		setMounted(true);
+		if (typeof window !== "undefined") {
+			setViewport({ w: window.innerWidth, h: window.innerHeight });
+		}
 	}, []);
+
+	// Sync native Fullscreen API state (desktop, Android, iPadOS)
+	useEffect(() => {
+		if (typeof document === "undefined") return;
+		const doc = document as DocumentWithWebkitFullscreen;
+		const syncNativeFullscreen = () => {
+			const fsEl = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+			setIsNativeFullscreen(Boolean(fsEl && shellRef.current && fsEl === shellRef.current));
+		};
+		document.addEventListener("fullscreenchange", syncNativeFullscreen);
+		document.addEventListener("webkitfullscreenchange", syncNativeFullscreen);
+		return () => {
+			document.removeEventListener("fullscreenchange", syncNativeFullscreen);
+			document.removeEventListener("webkitfullscreenchange", syncNativeFullscreen);
+		};
+	}, []);
+
+	// Track viewport size & lock body scroll during pseudo-fullscreen (iOS Safari fallback)
+	useEffect(() => {
+		if (!isPseudoFullscreen || typeof window === "undefined") return;
+		const updateSize = () => {
+			setViewport({ w: window.innerWidth, h: window.innerHeight });
+		};
+		updateSize();
+		const prevOverflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		window.addEventListener("resize", updateSize);
+		window.addEventListener("orientationchange", updateSize);
+		const onEsc = (e: KeyboardEvent) => {
+			if (e.key === "Escape") {
+				resumeStateRef.current = {
+					frame: playerRef.current?.getCurrentFrame?.() ?? currentFrame,
+					playing: playerRef.current?.isPlaying?.() ?? isPlaying,
+				};
+				setIsPseudoFullscreen(false);
+				setForceLandscape(false);
+			}
+		};
+		window.addEventListener("keydown", onEsc);
+		return () => {
+			document.body.style.overflow = prevOverflow;
+			window.removeEventListener("resize", updateSize);
+			window.removeEventListener("orientationchange", updateSize);
+			window.removeEventListener("keydown", onEsc);
+		};
+	}, [isPseudoFullscreen, currentFrame, isPlaying]);
 
 	useEffect(() => {
 		const player = playerInstance;
 		if (!player) return;
 
 		const onFrameUpdate = ({ detail }: { detail: { frame: number } }) => {
-			setCurrentFrame(Math.round(detail.frame));
+			const nextF = Math.round(detail.frame);
+			if (!loop && !handlingEndRef.current && player.isPlaying() && nextF >= maxFrame) {
+				handlingEndRef.current = true;
+				player.pause();
+				if (Math.round(player.getCurrentFrame()) < maxFrame) {
+					player.seekTo(maxFrame);
+				}
+				setCurrentFrame(maxFrame);
+				setIsPlaying(false);
+				queueMicrotask(() => {
+					handlingEndRef.current = false;
+				});
+				return;
+			}
+			setCurrentFrame(nextF);
 		};
 		const onPlay = () => setIsPlaying(true);
 		const onPause = () => setIsPlaying(false);
 		const onEnded = () => {
-			if (!loop) setIsPlaying(false);
+			if (loop || handlingEndRef.current) return;
+			handlingEndRef.current = true;
+			setIsPlaying(false);
+			setCurrentFrame(maxFrame);
+			player.pause();
+			if (Math.round(player.getCurrentFrame()) < maxFrame) {
+				player.seekTo(maxFrame);
+			}
+			requestAnimationFrame(() => {
+				if (playerRef.current && Math.round(playerRef.current.getCurrentFrame()) < maxFrame) {
+					playerRef.current.pause();
+					playerRef.current.seekTo(maxFrame);
+				}
+				setCurrentFrame(maxFrame);
+				handlingEndRef.current = false;
+			});
 		};
 		const onMuteChange = ({ detail }: { detail: { isMuted: boolean } }) => {
 			setIsMuted(detail.isMuted);
 		};
 		const onRateChange = ({ detail }: { detail: { playbackRate: number } }) => {
 			setRate(detail.playbackRate);
-		};
-		const onFullscreenChange = ({
-			detail,
-		}: {
-			detail: { isFullscreen: boolean };
-		}) => {
-			setIsFullscreen(detail.isFullscreen);
 		};
 
 		player.addEventListener("frameupdate", onFrameUpdate);
@@ -212,7 +325,6 @@ export function RemotionPlayer<
 		player.addEventListener("ended", onEnded);
 		player.addEventListener("mutechange", onMuteChange);
 		player.addEventListener("ratechange", onRateChange);
-		player.addEventListener("fullscreenchange", onFullscreenChange);
 
 		return () => {
 			player.removeEventListener("frameupdate", onFrameUpdate);
@@ -221,12 +333,12 @@ export function RemotionPlayer<
 			player.removeEventListener("ended", onEnded);
 			player.removeEventListener("mutechange", onMuteChange);
 			player.removeEventListener("ratechange", onRateChange);
-			player.removeEventListener("fullscreenchange", onFullscreenChange);
 		};
-	}, [playerInstance, loop]);
+	}, [playerInstance, loop, maxFrame]);
 
 	useEffect(() => {
 		return () => {
+			scrubCleanupRef.current?.();
 			playerRef.current?.pause();
 		};
 	}, []);
@@ -239,7 +351,6 @@ export function RemotionPlayer<
 		[entry?.defaultProps, inputProps],
 	);
 
-	const maxFrame = Math.max(0, resolvedDuration - 1);
 	const progressPct = maxFrame > 0 ? Math.min(100, (currentFrame / maxFrame) * 100) : 0;
 
 	const activeChapterIdx = useMemo(() => {
@@ -253,9 +364,20 @@ export function RemotionPlayer<
 		return idx;
 	}, [currentFrame, resolvedChapters]);
 
-	const handleTogglePlay = useCallback((e?: React.SyntheticEvent) => {
-		playerRef.current?.toggle(e);
-	}, []);
+	const handleTogglePlay = useCallback(
+		(e?: React.SyntheticEvent) => {
+			const player = playerRef.current;
+			if (!player) return;
+			if (!player.isPlaying() && Math.round(player.getCurrentFrame()) >= maxFrame) {
+				player.seekTo(0);
+				setCurrentFrame(0);
+				player.play(e);
+				return;
+			}
+			player.toggle(e);
+		},
+		[maxFrame],
+	);
 
 	const handleSeek = useCallback(
 		(targetFrame: number) => {
@@ -287,15 +409,116 @@ export function RemotionPlayer<
 		}
 	}, []);
 
-	const handleToggleFullscreen = useCallback(() => {
-		const player = playerRef.current;
-		if (!player) return;
-		if (player.isFullscreen()) {
-			player.exitFullscreen();
-		} else {
-			player.requestFullscreen();
+	const enterPseudoFullscreen = useCallback(() => {
+		const liveFrame = playerRef.current?.getCurrentFrame?.() ?? currentFrame;
+		const livePlaying = playerRef.current?.isPlaying?.() ?? isPlaying;
+		resumeStateRef.current = { frame: Math.round(liveFrame), playing: livePlaying };
+		if (typeof window !== "undefined") {
+			const w = window.innerWidth;
+			const h = window.innerHeight;
+			setViewport({ w, h });
+			setForceLandscape(h > w);
+		}
+		setIsPseudoFullscreen(true);
+	}, [currentFrame, isPlaying]);
+
+	const handleToggleFullscreen = useCallback(async () => {
+		const doc = document as DocumentWithWebkitFullscreen;
+
+		if (isPseudoFullscreen) {
+			const liveFrame = playerRef.current?.getCurrentFrame?.() ?? currentFrame;
+			const livePlaying = playerRef.current?.isPlaying?.() ?? isPlaying;
+			resumeStateRef.current = { frame: Math.round(liveFrame), playing: livePlaying };
+			setIsPseudoFullscreen(false);
+			setForceLandscape(false);
+			return;
+		}
+
+		if (isNativeFullscreen) {
+			if (doc.exitFullscreen) {
+				await doc.exitFullscreen().catch(() => {});
+			} else if (doc.webkitExitFullscreen) {
+				doc.webkitExitFullscreen();
+			}
+			return;
+		}
+
+		const target = shellRef.current as FullscreenElementWithWebkit | null;
+		const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+		const isIOS =
+			/iPhone|iPad|iPod/i.test(ua) ||
+			(typeof navigator !== "undefined" &&
+				navigator.platform === "MacIntel" &&
+				navigator.maxTouchPoints > 1);
+		const nativeEnabled = doc.fullscreenEnabled ?? doc.webkitFullscreenEnabled ?? false;
+
+		if (!isIOS && target && nativeEnabled) {
+			try {
+				if (target.requestFullscreen) {
+					await target.requestFullscreen();
+					if (doc.fullscreenElement === target) return;
+				} else if (target.webkitRequestFullscreen) {
+					await target.webkitRequestFullscreen();
+					if (doc.webkitFullscreenElement === target) return;
+				}
+			} catch {
+				// Fall through to pseudo-fullscreen when native fullscreen is blocked
+			}
+		}
+
+		enterPseudoFullscreen();
+	}, [currentFrame, enterPseudoFullscreen, isNativeFullscreen, isPlaying, isPseudoFullscreen]);
+
+	const isPortraitViewport = viewport.h > viewport.w;
+	const isRotated90 = isPseudoFullscreen && isPortraitViewport && forceLandscape;
+
+	const finishScrub = useCallback(() => {
+		scrubCleanupRef.current?.();
+		scrubCleanupRef.current = null;
+		if (!isScrubbingRef.current) return;
+		isScrubbingRef.current = false;
+		if (wasPlayingBeforeScrubRef.current) {
+			wasPlayingBeforeScrubRef.current = false;
+			playerRef.current?.play();
 		}
 	}, []);
+
+	const startScrub = useCallback(() => {
+		if (isScrubbingRef.current) return;
+		isScrubbingRef.current = true;
+		const currentlyPlaying = Boolean(playerRef.current?.isPlaying?.() ?? isPlaying);
+		wasPlayingBeforeScrubRef.current = currentlyPlaying;
+		if (currentlyPlaying) {
+			playerRef.current?.pause();
+		}
+		if (typeof window !== "undefined") {
+			const handleRelease = () => {
+				finishScrub();
+			};
+			window.addEventListener("pointerup", handleRelease);
+			window.addEventListener("pointercancel", handleRelease);
+			window.addEventListener("touchend", handleRelease);
+			window.addEventListener("touchcancel", handleRelease);
+			scrubCleanupRef.current = () => {
+				window.removeEventListener("pointerup", handleRelease);
+				window.removeEventListener("pointercancel", handleRelease);
+				window.removeEventListener("touchend", handleRelease);
+				window.removeEventListener("touchcancel", handleRelease);
+			};
+		}
+	}, [finishScrub, isPlaying]);
+
+	// Drag helper when CSS-rotated 90deg on iOS portrait so horizontal scrubbing along rotated bar works cleanly
+	const handleRotatedScrub = useCallback(
+		(clientY: number) => {
+			if (!isRotated90 || !scrubberTrackRef.current || maxFrame <= 0) return;
+			const rect = scrubberTrackRef.current.getBoundingClientRect();
+			if (rect.height <= 0) return;
+			const ratio = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+			handleSeek(Math.round(ratio * maxFrame));
+		},
+		[handleSeek, isRotated90, maxFrame],
+	);
 
 	const handleKeyDown = useCallback(
 		(e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -328,41 +551,106 @@ export function RemotionPlayer<
 		);
 	}
 
-	return (
+	const aspectW = resolvedWidth;
+	const aspectH = resolvedHeight;
+
+	const playerContent = (
 		<section
+			ref={shellRef}
 			className={cn(
-				"not-prose remotion-player-shell my-6 overflow-hidden rounded-[var(--radius-large)] border border-[var(--line-divider)] bg-[var(--card-bg)] shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
-				className,
+				"not-prose remotion-player-shell select-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
+				isFullscreen
+					? "flex flex-col overflow-hidden bg-[#0B0A14] text-slate-100"
+					: "my-6 overflow-hidden rounded-[var(--radius-large)] border border-[var(--line-divider)] bg-[var(--card-bg)] shadow-sm",
+				!isFullscreen && className,
 			)}
+			style={
+				isPseudoFullscreen
+					? isRotated90
+						? {
+								position: "fixed",
+								top: "50%",
+								left: "50%",
+								width: `${viewport.h}px`,
+								height: `${viewport.w}px`,
+								transform: "translate(-50%, -50%) rotate(90deg)",
+								zIndex: 100000,
+								paddingLeft: "env(safe-area-inset-top)",
+								paddingRight: "env(safe-area-inset-bottom)",
+							}
+						: {
+								position: "fixed",
+								inset: 0,
+								width: "100vw",
+								height: "100dvh",
+								zIndex: 100000,
+								paddingTop: "env(safe-area-inset-top)",
+								paddingBottom: "env(safe-area-inset-bottom)",
+								paddingLeft: "env(safe-area-inset-left)",
+								paddingRight: "env(safe-area-inset-right)",
+							}
+					: isNativeFullscreen
+						? { width: "100vw", height: "100vh" }
+						: undefined
+			}
 			tabIndex={0}
 			onKeyDown={handleKeyDown}
 			aria-label={resolvedTitle || "Remotion 教学视频播放器"}
 		>
-			{/* Header */}
+			{/* Header (compact in inline mobile; slim top bar in fullscreen) */}
 			{(resolvedTitle || resolvedBadge) && (
-				<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-divider)] px-4 py-3 md:px-5">
-					<div className="flex min-w-0 items-center gap-2.5">
-						<span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--btn-regular-bg)] text-[var(--primary)]">
-							<Film className="h-4 w-4" />
+				<div
+					className={cn(
+						"flex items-center justify-between gap-2 border-b",
+						isFullscreen
+							? "border-white/10 px-3 py-1.5"
+							: "border-[var(--line-divider)] px-3 py-2.5 sm:px-4 sm:py-3 md:px-5",
+					)}
+				>
+					<div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+						<span
+							className={cn(
+								"inline-flex shrink-0 items-center justify-center rounded-lg text-[var(--primary)]",
+								isFullscreen
+									? "h-7 w-7 bg-white/10"
+									: "h-7 w-7 bg-[var(--btn-regular-bg)] sm:h-8 sm:w-8",
+							)}
+						>
+							<Film className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
 						</span>
-						<div className="min-w-0">
+						<div className="min-w-0 flex-1">
 							{resolvedTitle && (
-								<div className="truncate text-sm font-bold text-90 md:text-base">
+								<div
+									className={cn(
+										"truncate text-xs font-bold sm:text-sm md:text-base",
+										isFullscreen ? "text-slate-100" : "text-90",
+									)}
+								>
 									{resolvedTitle}
 								</div>
 							)}
-							{resolvedSubtitle && (
-								<div className="truncate text-xs text-50">
+							{resolvedSubtitle && !isFullscreen && (
+								<div className="truncate text-[11px] text-50 sm:text-xs">
 									{resolvedSubtitle}
 								</div>
 							)}
 						</div>
 					</div>
-					<div className="flex items-center gap-2">
-						<span className="rounded-full bg-[var(--btn-regular-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
+					<div className="flex shrink-0 items-center gap-2">
+						<span
+							className={cn(
+								"whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold text-[var(--primary)] sm:px-2.5 sm:text-xs",
+								isFullscreen ? "bg-white/10" : "bg-[var(--btn-regular-bg)]",
+							)}
+						>
 							{resolvedBadge}
 						</span>
-						<span className="hidden font-mono text-xs text-50 sm:inline">
+						<span
+							className={cn(
+								"hidden font-mono text-xs sm:inline",
+								isFullscreen ? "text-slate-400" : "text-50",
+							)}
+						>
 							{formatTimecode(currentFrame, resolvedFps)} /{" "}
 							{formatTimecode(resolvedDuration, resolvedFps)}
 						</span>
@@ -372,110 +660,218 @@ export function RemotionPlayer<
 
 			{/* Video Stage */}
 			<div
-				className="remotion-stage relative w-full overflow-hidden"
-				style={{
-					aspectRatio: `${resolvedWidth} / ${resolvedHeight}`,
-					backgroundColor: resolvedStageBg,
-				}}
+				className={cn(
+					isFullscreen
+						? "flex min-h-0 flex-1 items-center justify-center bg-[#07060d]"
+						: "w-full",
+				)}
+				style={isFullscreen ? { containerType: "size" } : undefined}
 			>
-				{mounted ? (
-					<PlayerErrorBoundary>
-						<Suspense
-							fallback={
-								<div className="flex h-full w-full items-center justify-center text-sm text-white/70">
-									正在加载教学动画...
-								</div>
-							}
+				<div
+					className="remotion-stage relative select-none overflow-hidden"
+					style={
+						isFullscreen
+							? {
+									width: `min(100cqw, calc(100cqh * ${aspectW} / ${aspectH}))`,
+									height: `min(100cqh, calc(100cqw * ${aspectH} / ${aspectW}))`,
+									backgroundColor: resolvedStageBg,
+									colorScheme: isLightStage ? "light" : "dark",
+									userSelect: "none",
+									WebkitUserSelect: "none",
+									["--primary" as string]: resolvedStageAccent,
+								}
+							: {
+									width: "100%",
+									aspectRatio: `${aspectW} / ${aspectH}`,
+									backgroundColor: resolvedStageBg,
+									colorScheme: isLightStage ? "light" : "dark",
+									userSelect: "none",
+									WebkitUserSelect: "none",
+									["--primary" as string]: resolvedStageAccent,
+								}
+					}
+				>
+					{mounted ? (
+						<PlayerErrorBoundary>
+							<Suspense
+								fallback={
+									<div
+										className="flex h-full w-full items-center justify-center text-sm"
+										style={{ color: isLightStage ? "#525866" : "rgba(255,255,255,0.75)" }}
+									>
+										正在加载教学动画...
+									</div>
+								}
+							>
+								<Player
+									ref={handlePlayerRef}
+									component={LazyComponent}
+									inputProps={mergedInputProps}
+									durationInFrames={resolvedDuration}
+									compositionWidth={resolvedWidth}
+									compositionHeight={resolvedHeight}
+									fps={resolvedFps}
+									loop={loop}
+									autoPlay={autoPlay}
+									initiallyMuted={isMuted}
+									playbackRate={rate}
+									controls={nativeControls}
+									clickToPlay={true}
+									doubleClickToFullscreen={false}
+									allowFullscreen={false}
+									spaceKeyToPlayOrPause={false}
+									style={PLAYER_STYLE}
+									renderLoading={renderPlayerLoading}
+									errorFallback={renderPlayerError}
+								/>
+							</Suspense>
+						</PlayerErrorBoundary>
+					) : (
+						<div
+							className="flex h-full w-full flex-col items-center justify-center gap-3"
+							style={{ color: isLightStage ? "#525866" : "rgba(255,255,255,0.75)" }}
 						>
-							<Player
-								ref={handlePlayerRef}
-								component={LazyComponent}
-								inputProps={mergedInputProps}
-								durationInFrames={resolvedDuration}
-								compositionWidth={resolvedWidth}
-								compositionHeight={resolvedHeight}
-								fps={resolvedFps}
-								loop={loop}
-								autoPlay={autoPlay}
-								initiallyMuted={muted}
-								playbackRate={rate}
-								controls={nativeControls}
-								clickToPlay={true}
-								doubleClickToFullscreen={true}
-								allowFullscreen={true}
-								spaceKeyToPlayOrPause={false}
-								style={PLAYER_STYLE}
-								renderLoading={renderPlayerLoading}
-								errorFallback={renderPlayerError}
-							/>
-						</Suspense>
-					</PlayerErrorBoundary>
-				) : (
-					<div className="flex h-full w-full flex-col items-center justify-center gap-3 text-white/75">
-						<div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
-							<Play className="ml-0.5 h-5 w-5" />
+							<div
+								className="flex h-12 w-12 items-center justify-center rounded-full"
+								style={{
+									backgroundColor: isLightStage
+										? "rgba(139,124,246,0.10)"
+										: "rgba(255,255,255,0.1)",
+								}}
+							>
+								<Play className="ml-0.5 h-5 w-5" />
+							</div>
+							<span className="text-xs">教学动画准备中...</span>
 						</div>
-						<span className="text-xs">教学动画准备中...</span>
-					</div>
-				)}
+					)}
 
-				{/* Subtle unplayed center play prompt (clicks pass through to Player) */}
-				{mounted && showControls && !nativeControls && !isPlaying && currentFrame === 0 && (
-					<button
-						type="button"
-						onClick={handleTogglePlay}
-						aria-label="播放教学视频"
-						className="group absolute inset-0 flex items-center justify-center bg-black/15 transition-colors hover:bg-black/25"
-					>
-						<span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--primary)] text-white shadow-lg transition-transform group-hover:scale-105">
-							<Play className="ml-0.5 h-6 w-6 fill-current" />
-						</span>
-					</button>
-				)}
+					{/* Subtle unplayed center play prompt */}
+					{mounted && showControls && !nativeControls && !isPlaying && currentFrame === 0 && (
+						<button
+							type="button"
+							onClick={handleTogglePlay}
+							aria-label="播放教学视频"
+							className={cn(
+								"group absolute inset-0 z-10 flex items-center justify-center transition-colors",
+								isLightStage
+									? "bg-black/[0.025] hover:bg-black/[0.05]"
+									: "bg-black/15 hover:bg-black/25",
+							)}
+						>
+							<span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary)]/90 text-white shadow-md transition-transform group-hover:scale-105 sm:h-14 sm:w-14">
+								<Play className="ml-0.5 h-5 w-5 fill-current sm:h-6 sm:w-6" />
+							</span>
+						</button>
+					)}
+				</div>
 			</div>
 
 			{/* Custom Teaching Controls */}
 			{showControls && !nativeControls && (
-				<div className="border-t border-[var(--line-divider)] px-3 py-2.5 md:px-4">
-					{/* Timeline Scrubber */}
-					<div className="relative mb-2 flex items-center">
-						<input
-							type="range"
-							min={0}
-							max={maxFrame}
-							step={1}
-							value={currentFrame}
-							onChange={(e) => handleSeek(Number(e.currentTarget.value))}
-							aria-label="视频进度条"
-							className="h-2 w-full cursor-pointer appearance-none rounded-full bg-black/10 accent-[var(--primary)] dark:bg-white/10"
-							style={{
-								background: `linear-gradient(to right, var(--primary) ${progressPct}%, rgba(128,128,128,0.22) ${progressPct}%)`,
+				<div
+					className={cn(
+						"border-t px-3 py-2 md:px-4",
+						isFullscreen
+							? "border-white/10 bg-[#0B0A14]/95 text-slate-200"
+							: "border-[var(--line-divider)]",
+					)}
+				>
+					{/* Timeline Scrubber: z-index layered so thumb always sits above chapter divider ticks */}
+					<div className="mb-1.5 flex items-center gap-2.5 sm:mb-2">
+						<div
+							ref={scrubberTrackRef}
+							className="relative flex h-6 flex-1 items-center"
+							onPointerDown={(e) => {
+								startScrub();
+								if (isRotated90) {
+									e.currentTarget.setPointerCapture?.(e.pointerId);
+									handleRotatedScrub(e.clientY);
+								}
 							}}
-						/>
-						{maxFrame > 0 &&
-							resolvedChapters.map((ch) => {
-								if (ch.frame <= 0) return null;
-								const leftPct = Math.min(100, Math.max(0, (ch.frame / maxFrame) * 100));
-								return (
-									<span
-										key={ch.label}
-										title={`${ch.label} (第 ${ch.frame} 帧)`}
-										className="pointer-events-none absolute top-1/2 h-2.5 w-1 -translate-y-1/2 rounded-full bg-white/80 dark:bg-slate-900/90"
-										style={{ left: `${leftPct}%` }}
-									/>
-								);
-							})}
+							onTouchStart={() => {
+								startScrub();
+							}}
+							onPointerMove={(e) => {
+								if (isRotated90 && e.buttons > 0) {
+									handleRotatedScrub(e.clientY);
+								}
+							}}
+						>
+							{/* Visual Track Background (z-0) */}
+							<div
+								className={cn(
+									"pointer-events-none absolute inset-x-0 top-1/2 z-0 h-2 -translate-y-1/2 overflow-hidden rounded-full",
+									isFullscreen ? "bg-white/15" : "bg-black/10 dark:bg-white/15",
+								)}
+							>
+								<div
+									className="h-full rounded-full"
+									style={{
+										width: `${progressPct}%`,
+										backgroundColor: "var(--primary)",
+									}}
+								/>
+							</div>
+
+							{/* Chapter Divider Ticks (z-[2], strictly below z-10 scrubber thumb) */}
+							{maxFrame > 0 &&
+								resolvedChapters.map((ch) => {
+									if (ch.frame <= 0) return null;
+									const leftPct = Math.min(100, Math.max(0, (ch.frame / maxFrame) * 100));
+									return (
+										<span
+											key={ch.label}
+											title={`${ch.label} (第 ${ch.frame} 帧)`}
+											className={cn(
+												"pointer-events-none absolute top-1/2 z-[2] h-2 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full",
+												isFullscreen
+													? "bg-[#0B0A14]/75"
+													: "bg-white/85 dark:bg-slate-900/90",
+											)}
+											style={{ left: `${leftPct}%` }}
+										/>
+									);
+								})}
+
+							{/* Interactive Range Slider & Circular Thumb (z-10, always above ticks) */}
+							<input
+								type="range"
+								min={0}
+								max={maxFrame}
+								step={1}
+								value={currentFrame}
+								onChange={(e) => handleSeek(Number(e.currentTarget.value))}
+								aria-label="视频进度条"
+								style={isRotated90 ? { pointerEvents: "none" } : undefined}
+								className="remotion-scrubber relative z-10 h-6 w-full cursor-pointer touch-none bg-transparent"
+							/>
+						</div>
+
+						{/* Mobile inline timecode next to scrubber so Action Row never wraps awkwardly */}
+						<span
+							className={cn(
+								"shrink-0 font-mono text-[11px] tabular-nums sm:hidden",
+								isFullscreen ? "text-slate-300" : "text-50",
+							)}
+						>
+							{formatTimecode(currentFrame, resolvedFps)}/{formatTimecode(resolvedDuration, resolvedFps)}
+						</span>
 					</div>
 
-					{/* Action Row */}
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div className="flex items-center gap-1">
+					{/* Action Row: Always single balanced horizontal bar on mobile & desktop */}
+					<div className="flex items-center justify-between gap-1">
+						<div className="flex items-center gap-0.5 sm:gap-1">
 							<button
 								type="button"
 								onClick={handleTogglePlay}
 								aria-label={isPlaying ? "暂停" : "播放"}
 								title={isPlaying ? "暂停 (Space)" : "播放 (Space)"}
-								className="btn-plain inline-flex h-9 w-9 items-center justify-center rounded-lg text-75 hover:text-[var(--primary)] active:scale-95"
+								className={cn(
+									"inline-flex h-8 w-8 items-center justify-center rounded-lg active:scale-95 sm:h-9 sm:w-9",
+									isFullscreen
+										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
+										: "btn-plain text-75 hover:text-[var(--primary)]",
+								)}
 							>
 								{isPlaying ? (
 									<Pause className="h-4 w-4" />
@@ -489,7 +885,12 @@ export function RemotionPlayer<
 								onClick={() => handleSeek(currentFrame - resolvedFps)}
 								aria-label="后退 1 秒"
 								title="后退 1 秒 (←)"
-								className="btn-plain inline-flex h-9 w-9 items-center justify-center rounded-lg text-75 hover:text-[var(--primary)] active:scale-95"
+								className={cn(
+									"inline-flex h-8 w-8 items-center justify-center rounded-lg active:scale-95 sm:h-9 sm:w-9",
+									isFullscreen
+										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
+										: "btn-plain text-75 hover:text-[var(--primary)]",
+								)}
 							>
 								<SkipBack className="h-4 w-4" />
 							</button>
@@ -499,7 +900,12 @@ export function RemotionPlayer<
 								onClick={() => handleSeek(currentFrame + resolvedFps)}
 								aria-label="前进 1 秒"
 								title="前进 1 秒 (→)"
-								className="btn-plain inline-flex h-9 w-9 items-center justify-center rounded-lg text-75 hover:text-[var(--primary)] active:scale-95"
+								className={cn(
+									"inline-flex h-8 w-8 items-center justify-center rounded-lg active:scale-95 sm:h-9 sm:w-9",
+									isFullscreen
+										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
+										: "btn-plain text-75 hover:text-[var(--primary)]",
+								)}
 							>
 								<SkipForward className="h-4 w-4" />
 							</button>
@@ -509,27 +915,39 @@ export function RemotionPlayer<
 								onClick={handleRestart}
 								aria-label="重新播放"
 								title="从头播放"
-								className="btn-plain inline-flex h-9 w-9 items-center justify-center rounded-lg text-75 hover:text-[var(--primary)] active:scale-95"
+								className={cn(
+									"inline-flex h-8 w-8 items-center justify-center rounded-lg active:scale-95 sm:h-9 sm:w-9",
+									isFullscreen
+										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
+										: "btn-plain text-75 hover:text-[var(--primary)]",
+								)}
 							>
 								<RotateCcw className="h-4 w-4" />
 							</button>
 
-							<span className="ml-1.5 font-mono text-xs text-50">
+							<span
+								className={cn(
+									"ml-1.5 hidden font-mono text-xs tabular-nums sm:inline",
+									isFullscreen ? "text-slate-400" : "text-50",
+								)}
+							>
 								{formatTimecode(currentFrame, resolvedFps)} /{" "}
-								{formatTimecode(resolvedDuration, resolvedFps)}
-								<span className="hidden sm:inline">
-									{" "}
-									· {currentFrame}/{resolvedDuration}f
-								</span>
+								{formatTimecode(resolvedDuration, resolvedFps)} · {currentFrame}/
+								{resolvedDuration}f
 							</span>
 						</div>
 
-						<div className="flex items-center gap-1">
+						<div className="flex items-center gap-0.5 sm:gap-1">
 							<button
 								type="button"
 								onClick={handleCycleRate}
 								title="切换播放倍速"
-								className="btn-plain inline-flex h-9 min-w-[3rem] items-center justify-center rounded-lg px-2 font-mono text-xs font-semibold text-75 hover:text-[var(--primary)] active:scale-95"
+								className={cn(
+									"inline-flex h-8 min-w-[2.5rem] items-center justify-center rounded-lg px-1.5 font-mono text-xs font-semibold active:scale-95 sm:h-9 sm:min-w-[3rem] sm:px-2",
+									isFullscreen
+										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
+										: "btn-plain text-75 hover:text-[var(--primary)]",
+								)}
 							>
 								{rate}x
 							</button>
@@ -539,7 +957,12 @@ export function RemotionPlayer<
 								onClick={handleToggleMute}
 								aria-label={isMuted ? "取消静音" : "静音"}
 								title={isMuted ? "取消静音" : "静音"}
-								className="btn-plain inline-flex h-9 w-9 items-center justify-center rounded-lg text-75 hover:text-[var(--primary)] active:scale-95"
+								className={cn(
+									"inline-flex h-8 w-8 items-center justify-center rounded-lg active:scale-95 sm:h-9 sm:w-9",
+									isFullscreen
+										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
+										: "btn-plain text-75 hover:text-[var(--primary)]",
+								)}
 							>
 								{isMuted ? (
 									<VolumeX className="h-4 w-4" />
@@ -548,12 +971,29 @@ export function RemotionPlayer<
 								)}
 							</button>
 
+							{isPseudoFullscreen && isPortraitViewport && (
+								<button
+									type="button"
+									onClick={() => setForceLandscape((v) => !v)}
+									aria-label={forceLandscape ? "切换为竖屏全屏" : "切换为横屏全屏"}
+									title={forceLandscape ? "切换为竖屏全屏" : "切换为横屏全屏"}
+									className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 hover:text-[var(--primary)] active:scale-95 sm:h-9 sm:w-9"
+								>
+									<RotateCw className="h-4 w-4" />
+								</button>
+							)}
+
 							<button
 								type="button"
 								onClick={handleToggleFullscreen}
 								aria-label={isFullscreen ? "退出全屏" : "全屏播放"}
 								title={isFullscreen ? "退出全屏" : "全屏播放"}
-								className="btn-plain inline-flex h-9 w-9 items-center justify-center rounded-lg text-75 hover:text-[var(--primary)] active:scale-95"
+								className={cn(
+									"inline-flex h-8 w-8 items-center justify-center rounded-lg active:scale-95 sm:h-9 sm:w-9",
+									isFullscreen
+										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
+										: "btn-plain text-75 hover:text-[var(--primary)]",
+								)}
 							>
 								{isFullscreen ? (
 									<Minimize2 className="h-4 w-4" />
@@ -566,33 +1006,108 @@ export function RemotionPlayer<
 				</div>
 			)}
 
-			{/* Chapter Quick-Jump Chips */}
+			{/* Chapter Quick-Jump Chips (Label strictly on its own row; chips symmetrically aligned below) */}
 			{showChapters && resolvedChapters.length > 0 && (
-				<div className="flex flex-wrap items-center gap-2 border-t border-[var(--line-divider)] px-4 py-2.5 md:px-5">
-					<span className="text-xs font-semibold text-50">章节跳转</span>
-					{resolvedChapters.map((ch, idx) => {
-						const active = idx === activeChapterIdx;
-						return (
-							<button
-								key={ch.label}
-								type="button"
-								onClick={() => handleSeek(ch.frame)}
-								title={ch.description || ch.label}
-								className={cn(
-									"rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
-									active
-										? "bg-[var(--primary)] text-white"
-										: "bg-[var(--btn-regular-bg)] text-75 hover:text-[var(--primary)]",
-								)}
-							>
-								{ch.label}
-							</button>
-						);
-					})}
+				<div
+					className={cn(
+						"border-t px-3 py-2.5 sm:px-4 md:px-5",
+						isFullscreen
+							? "border-white/10 bg-[#0B0A14]/95"
+							: "border-[var(--line-divider)]",
+					)}
+				>
+					{!isFullscreen && (
+						<div className="mb-2 flex items-center justify-between text-[11px] sm:text-xs">
+							<span className="remotion-chapters-heading font-semibold text-50">章节跳转</span>
+							<span className="font-mono text-50">
+								{Math.max(1, activeChapterIdx + 1)} / {resolvedChapters.length}
+							</span>
+						</div>
+					)}
+					<div
+						className={cn(
+							isFullscreen
+								? "flex flex-nowrap items-center gap-1.5 overflow-x-auto"
+								: cn(
+										"grid gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2",
+										resolvedChapters.length === 3 ? "grid-cols-3" : "grid-cols-2",
+									),
+						)}
+					>
+						{isFullscreen && (
+							<span className="shrink-0 text-[11px] font-semibold text-slate-400 sm:text-xs">
+								章节跳转
+							</span>
+						)}
+						{resolvedChapters.map((ch, idx) => {
+							const active = idx === activeChapterIdx;
+							return (
+								<button
+									key={ch.label}
+									type="button"
+									onClick={() => handleSeek(ch.frame)}
+									title={ch.description || ch.label}
+									className={cn(
+										"truncate rounded-lg px-2.5 py-1.5 text-center text-[11.5px] font-medium transition-colors sm:w-auto sm:shrink-0 sm:py-1 sm:text-left sm:text-xs",
+										active
+											? "bg-[var(--primary)] text-white shadow-xs"
+											: isFullscreen
+												? "shrink-0 bg-white/10 text-slate-200 hover:text-[var(--primary)]"
+												: "bg-[var(--btn-regular-bg)] text-75 hover:text-[var(--primary)]",
+									)}
+								>
+									{ch.label}
+								</button>
+							);
+						})}
+					</div>
 				</div>
 			)}
 
 			<style>{`
+				/* Custom scrubber thumb guaranteed above divider ticks */
+				.remotion-scrubber {
+					-webkit-appearance: none;
+					appearance: none;
+					background: transparent;
+					outline: none;
+					margin: 0;
+				}
+				.remotion-scrubber:focus {
+					outline: none;
+				}
+				.remotion-scrubber::-webkit-slider-runnable-track {
+					height: 8px;
+					background: transparent;
+					border: none;
+				}
+				.remotion-scrubber::-webkit-slider-thumb {
+					-webkit-appearance: none;
+					appearance: none;
+					width: 16px;
+					height: 16px;
+					border-radius: 9999px;
+					background: var(--primary);
+					border: 2.5px solid #ffffff;
+					box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+					margin-top: -4px;
+					cursor: pointer;
+				}
+				.remotion-scrubber::-moz-range-track {
+					height: 8px;
+					background: transparent;
+					border: none;
+				}
+				.remotion-scrubber::-moz-range-thumb {
+					width: 16px;
+					height: 16px;
+					border-radius: 9999px;
+					background: var(--primary);
+					border: 2.5px solid #ffffff;
+					box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+					cursor: pointer;
+				}
+
 				/* Isolate video canvas from site dark/light CSS tokens and transitions */
 				.remotion-stage {
 					isolation: isolate;
@@ -615,6 +1130,33 @@ export function RemotionPlayer<
 			`}</style>
 		</section>
 	);
+
+	if (isPseudoFullscreen && mounted && typeof document !== "undefined") {
+		return (
+			<>
+				{/* Reserve inline layout height while portaled to document.body */}
+				<div
+					aria-hidden="true"
+					className={cn(
+						"my-6 rounded-[var(--radius-large)] border border-[var(--line-divider)] bg-[var(--card-bg)]/50",
+						className,
+					)}
+					style={{ aspectRatio: `${aspectW} / ${aspectH}` }}
+				/>
+				{createPortal(
+					<div
+						className="fixed inset-0 z-[99999] bg-[#07060d]"
+						style={{ touchAction: "none" }}
+					>
+						{playerContent}
+					</div>,
+					document.body,
+				)}
+			</>
+		);
+	}
+
+	return playerContent;
 }
 
 export default RemotionPlayer;

@@ -151,6 +151,7 @@ export const giscusConfig: GiscusConfig = {
 };
 
 export const musicConfig = {
+	enable: false,
 	tracks: [
 		{
 			title: "Already Free (Exultation)",

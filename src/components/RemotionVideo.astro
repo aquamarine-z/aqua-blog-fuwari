@@ -9,6 +9,7 @@ interface Props {
 	subtitle?: string;
 	badge?: string;
 	stageBg?: string;
+	stageAccent?: string;
 	inputProps?: Record<string, unknown>;
 	durationInFrames?: number;
 	fps?: number;
@@ -36,6 +37,7 @@ const meta = getRemotionMeta(id);
 	subtitle={rest.subtitle ?? meta?.subtitle}
 	badge={rest.badge ?? meta?.badge}
 	stageBg={rest.stageBg ?? meta?.stageBg}
+	stageAccent={rest.stageAccent ?? meta?.stageAccent}
 	durationInFrames={rest.durationInFrames ?? meta?.durationInFrames}
 	fps={rest.fps ?? meta?.fps}
 	width={rest.width ?? meta?.width}

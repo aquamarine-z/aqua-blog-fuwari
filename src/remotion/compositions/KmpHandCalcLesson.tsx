@@ -19,27 +19,27 @@ const NEXT1_VALUES = [0, 1, 2, 1, 1, 2, 3, 3] as const;
 const NEXTVAL_VALUES = [0, 0, 2, 1, 0, 0, 3, 2] as const;
 
 const IRIS = {
-	bg: "#0B0A14",
-	bgElevated: "#121122",
-	bgCard: "#18162C",
-	bgSubtle: "rgba(110, 106, 222, 0.08)",
-	border: "rgba(165, 180, 252, 0.14)",
-	borderStrong: "rgba(129, 140, 248, 0.45)",
-	iris: "#6E6ADE",
-	irisBright: "#818CF8",
-	irisSoft: "#A78BFA",
-	irisGlow: "rgba(110, 106, 222, 0.24)",
-	text: "#F4F3FF",
-	textMuted: "#B0ACD4",
-	textDim: "#726E9A",
-	cyan: "#38BDF8",
-	cyanSoft: "rgba(56, 189, 248, 0.16)",
-	mint: "#34D399",
-	mintSoft: "rgba(52, 211, 153, 0.16)",
-	rose: "#FB7185",
-	roseSoft: "rgba(251, 113, 133, 0.16)",
-	amber: "#FBBF24",
-	amberSoft: "rgba(251, 191, 36, 0.16)",
+	bg: "#FFFFFF",
+	bgElevated: "#FFFFFF",
+	bgCard: "#FAFAFC",
+	bgSubtle: "rgba(139, 124, 246, 0.05)",
+	border: "rgba(0, 0, 0, 0.08)",
+	borderStrong: "rgba(139, 124, 246, 0.42)",
+	iris: "#7C6AE6",
+	irisBright: "#8B7CF6",
+	irisSoft: "#9587F2",
+	irisGlow: "rgba(139, 124, 246, 0.07)",
+	text: "#1F2328",
+	textMuted: "#525866",
+	textDim: "#8C93A0",
+	cyan: "#0284C7",
+	cyanSoft: "rgba(2, 132, 199, 0.06)",
+	mint: "#059669",
+	mintSoft: "rgba(5, 150, 105, 0.06)",
+	rose: "#E11D48",
+	roseSoft: "rgba(225, 29, 72, 0.06)",
+	amber: "#D97706",
+	amberSoft: "rgba(217, 119, 6, 0.07)",
 } as const;
 
 type PhaseKind = "intro" | "pm" | "next0" | "next1" | "nextval" | "summary";
@@ -77,6 +77,7 @@ interface StepSpec {
 	badge: string;
 	pauseSec: number;
 	actionSec: number;
+	holdSec?: number;
 	headline: string;
 	reason: string;
 	formula: string;
@@ -106,7 +107,7 @@ function buildNext0Steps(): StepSpec[] {
 			phase: "next0",
 			chapterTitle: "03 逐位求 0 起点 next₀",
 			badge: "next₀[0] · 边界 -1",
-			pauseSec: 1.2,
+			pauseSec: 2.1,
 			actionSec: 0.7,
 			targetCell: { row: "next0", col: 1 },
 			relation: "shift",
@@ -128,14 +129,14 @@ function buildNext0Steps(): StepSpec[] {
 			phase: "next0",
 			chapterTitle: "03 逐位求 0 起点 next₀",
 			badge: `next₀[${j - 1}] · 右移填入`,
-			pauseSec: isLast ? 1.1 : 0.9,
+			pauseSec: isLast ? 2.0 : 1.8,
 			actionSec: 0.9,
 			targetCell: { row: "next0", col: j },
 			sourceCells: [
 				{
 					row: "pm",
 					col: j - 1,
-					tag: `右移抄 ${pmPrev}`,
+					tag: "",
 					tone: "cyan",
 				},
 			],
@@ -178,14 +179,14 @@ function buildNext1Steps(): StepSpec[] {
 			phase: "next1",
 			chapterTitle: "04 逐位求 1 起点 next₁",
 			badge: "next₁[1] · 边界 0",
-			pauseSec: 1.2,
+			pauseSec: 2.1,
 			actionSec: 1.5,
 			targetCell: { row: "next1", col: 1 },
 			sourceCells: [
 				{
 					row: "next0",
 					col: 1,
-					tag: "-1 + 1",
+					tag: "",
 					tone: "iris",
 				},
 			],
@@ -224,14 +225,14 @@ function buildNext1Steps(): StepSpec[] {
 			phase: "next1",
 			chapterTitle: "04 逐位求 1 起点 next₁",
 			badge: `next₁[${j}] · +1 转换`,
-			pauseSec: 0.9,
+			pauseSec: 1.8,
 			actionSec: 1.5,
 			targetCell: { row: "next1", col: j },
 			sourceCells: [
 				{
 					row: "next0",
 					col: j,
-					tag: `${n0} + 1`,
+					tag: "",
 					tone: "iris",
 				},
 			],
@@ -269,7 +270,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "intro",
 		chapterTitle: "01 题干与手算列式",
 		badge: "考场五行列式",
-		pauseSec: 1.4,
+		pauseSec: 2.3,
 		actionSec: 1.6,
 		relation: "rule",
 		headline: "为什么选 P = \"a a b c a a a b\" 作为 408 全能手算样例？",
@@ -285,7 +286,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[1] · 首字符边界",
-		pauseSec: 1.1,
+		pauseSec: 2.0,
 		actionSec: 0.7,
 		arrow2Col: 1,
 		arrow2Label: "当前 j=1",
@@ -304,7 +305,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[2] · 首次重合",
-		pauseSec: 1.2,
+		pauseSec: 2.1,
 		actionSec: 1.5,
 		arrow1Col: 1,
 		arrow1Label: "对比 k=1",
@@ -312,7 +313,7 @@ const RAW_STEPS: StepSpec[] = [
 		arrow2Label: "当前 j=2",
 		arrowBridge: "P[1]='a' == P[2]='a'",
 		targetCell: { row: "pm", col: 2 },
-		sourceCells: [{ row: "pm", col: 1, tag: "0 + 1", tone: "mint" }],
+		sourceCells: [{ row: "pm", col: 1, tag: "", tone: "mint" }],
 		addCalc: {
 			fromRow: "pm",
 			fromCol: 1,
@@ -336,7 +337,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[3] · 失配归零",
-		pauseSec: 1.2,
+		pauseSec: 2.1,
 		actionSec: 0.7,
 		arrow1Col: 2,
 		arrow1Label: "试接 k=2",
@@ -359,7 +360,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[4] · 新字符零重叠",
-		pauseSec: 1.0,
+		pauseSec: 1.9,
 		actionSec: 0.6,
 		arrow1Col: 1,
 		arrow1Label: "对比 k=1",
@@ -382,7 +383,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[5] · 重新起步",
-		pauseSec: 1.1,
+		pauseSec: 2.0,
 		actionSec: 1.5,
 		arrow1Col: 1,
 		arrow1Label: "对比 k=1",
@@ -390,7 +391,7 @@ const RAW_STEPS: StepSpec[] = [
 		arrow2Label: "当前 j=5",
 		arrowBridge: "P[1]='a' == P[5]='a'",
 		targetCell: { row: "pm", col: 5 },
-		sourceCells: [{ row: "pm", col: 4, tag: "0 + 1", tone: "mint" }],
+		sourceCells: [{ row: "pm", col: 4, tag: "", tone: "mint" }],
 		addCalc: {
 			fromRow: "pm",
 			fromCol: 4,
@@ -414,7 +415,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[6] · 连续递增",
-		pauseSec: 1.2,
+		pauseSec: 2.1,
 		actionSec: 1.5,
 		arrow1Col: 2,
 		arrow1Label: "试接 k=2",
@@ -422,7 +423,7 @@ const RAW_STEPS: StepSpec[] = [
 		arrow2Label: "当前 j=6",
 		arrowBridge: "P[2]='a' == P[6]='a'",
 		targetCell: { row: "pm", col: 6 },
-		sourceCells: [{ row: "pm", col: 5, tag: "1 + 1", tone: "mint" }],
+		sourceCells: [{ row: "pm", col: 5, tag: "", tone: "mint" }],
 		addCalc: {
 			fromRow: "pm",
 			fromCol: 5,
@@ -446,7 +447,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[7] · 难点：部分回退",
-		pauseSec: 1.5,
+		pauseSec: 2.4,
 		actionSec: 0.7,
 		arrow1Col: 3,
 		arrow1Label: "试接 k=3",
@@ -472,7 +473,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[7] · 非零回退命中",
-		pauseSec: 1.4,
+		pauseSec: 2.3,
 		actionSec: 1.5,
 		arrow1Col: 2,
 		arrow1Label: "回退比 k=2",
@@ -480,7 +481,7 @@ const RAW_STEPS: StepSpec[] = [
 		arrow2Label: "当前 j=7",
 		arrowBridge: "P[2]='a' == P[7]='a'",
 		targetCell: { row: "pm", col: 7 },
-		sourceCells: [{ row: "pm", col: 2, tag: "1 + 1", tone: "mint" }],
+		sourceCells: [{ row: "pm", col: 2, tag: "", tone: "mint" }],
 		addCalc: {
 			fromRow: "pm",
 			fromCol: 2,
@@ -504,7 +505,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
 		badge: "PM[8] · 峰值 3",
-		pauseSec: 1.2,
+		pauseSec: 2.1,
 		actionSec: 1.5,
 		arrow1Col: 3,
 		arrow1Label: "试接 k=3",
@@ -512,7 +513,7 @@ const RAW_STEPS: StepSpec[] = [
 		arrow2Label: "当前 j=8",
 		arrowBridge: "P[3]='b' == P[8]='b'",
 		targetCell: { row: "pm", col: 8 },
-		sourceCells: [{ row: "pm", col: 7, tag: "2 + 1", tone: "mint" }],
+		sourceCells: [{ row: "pm", col: 7, tag: "", tone: "mint" }],
 		addCalc: {
 			fromRow: "pm",
 			fromCol: 7,
@@ -538,7 +539,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[1] · 边界固定",
-		pauseSec: 1.1,
+		pauseSec: 2.0,
 		actionSec: 0.9,
 		arrow2Col: 1,
 		arrow2Label: "首位 j=1",
@@ -573,7 +574,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[2] · 相等归 0",
-		pauseSec: 1.3,
+		pauseSec: 2.2,
 		actionSec: 0.9,
 		arrow1Col: 1,
 		arrow1Label: "对比 k=1",
@@ -614,7 +615,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[3] · 不等保留",
-		pauseSec: 1.3,
+		pauseSec: 2.2,
 		actionSec: 0.9,
 		arrow1Col: 2,
 		arrow1Label: "对比 k=2",
@@ -652,7 +653,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[4] · 不等保留 1",
-		pauseSec: 1.1,
+		pauseSec: 2.0,
 		actionSec: 0.9,
 		arrow1Col: 1,
 		arrow1Label: "对比 k=1",
@@ -690,7 +691,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[5] · 相等归 0",
-		pauseSec: 1.2,
+		pauseSec: 2.1,
 		actionSec: 0.9,
 		arrow1Col: 1,
 		arrow1Label: "对比 k=1",
@@ -731,7 +732,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[6] · 必考链式继承",
-		pauseSec: 1.7,
+		pauseSec: 2.6,
 		actionSec: 1.0,
 		arrow1Col: 2,
 		arrow1Label: "对比 k=2",
@@ -772,7 +773,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[7] · 不等保留 3",
-		pauseSec: 1.3,
+		pauseSec: 2.2,
 		actionSec: 0.9,
 		arrow1Col: 3,
 		arrow1Label: "对比 k=3",
@@ -810,7 +811,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
 		badge: "nextval[8] · 非零跳转",
-		pauseSec: 1.7,
+		pauseSec: 2.6,
 		actionSec: 1.0,
 		arrow1Col: 3,
 		arrow1Label: "对比 k=3",
@@ -851,7 +852,7 @@ const RAW_STEPS: StepSpec[] = [
 		phase: "summary",
 		chapterTitle: "06 考场速记口诀",
 		badge: "五行列式全貌",
-		pauseSec: 0.8,
+		pauseSec: 1.7,
 		actionSec: 3.6,
 		relation: "rule",
 		headline: "408 考场 KMP 手算三步闭环总结",
@@ -867,6 +868,7 @@ const RAW_STEPS: StepSpec[] = [
 interface BuiltStep extends StepSpec {
 	startFrame: number;
 	actionStartFrame: number;
+	actionEndFrame: number;
 	endFrame: number;
 }
 
@@ -879,10 +881,12 @@ function buildTimeline(fps: number): {
 	for (const spec of RAW_STEPS) {
 		const pauseFrames = Math.round(spec.pauseSec * fps);
 		const actionFrames = Math.round(spec.actionSec * fps);
+		const holdFrames = Math.round((spec.holdSec ?? 1.5) * fps);
 		const startFrame = cursor;
 		const actionStartFrame = cursor + pauseFrames;
-		const endFrame = actionStartFrame + actionFrames;
-		steps.push({ ...spec, startFrame, actionStartFrame, endFrame });
+		const actionEndFrame = actionStartFrame + actionFrames;
+		const endFrame = actionEndFrame + holdFrames;
+		steps.push({ ...spec, startFrame, actionStartFrame, actionEndFrame, endFrame });
 		cursor = endFrame;
 	}
 	return { steps, totalFrames: cursor };
@@ -964,11 +968,10 @@ const HeaderBar: React.FC<{
 			<div style={{ display: "flex", alignItems: "center", gap: 12 }}>
 				<div
 					style={{
-						width: 8,
-						height: 36,
-						borderRadius: 6,
-						background: `linear-gradient(180deg, ${IRIS.irisSoft}, ${IRIS.iris})`,
-						boxShadow: `0 0 18px ${IRIS.irisGlow}`,
+						width: 4,
+						height: 28,
+						borderRadius: 999,
+						backgroundColor: IRIS.irisBright,
 					}}
 				/>
 				<div>
@@ -988,33 +991,27 @@ const HeaderBar: React.FC<{
 				</div>
 			</div>
 
-			<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-				<div
+			<div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+				<span
 					style={{
-						padding: "6px 14px",
-						borderRadius: 999,
-						backgroundColor: IRIS.bgSubtle,
-						border: `1px solid ${IRIS.borderStrong}`,
-						fontSize: 14,
+						fontSize: 13.5,
 						fontWeight: 700,
-						color: IRIS.irisSoft,
+						color: IRIS.iris,
+						letterSpacing: 0.2,
 					}}
 				>
 					{currentStep.chapterTitle}
-				</div>
-				<div
+				</span>
+				<span style={{ color: IRIS.border }}>·</span>
+				<span
 					style={{
-						padding: "6px 12px",
-						borderRadius: 999,
-						backgroundColor: IRIS.bgCard,
-						border: `1px solid ${IRIS.border}`,
 						fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",
 						fontSize: 13,
-						color: IRIS.textMuted,
+						color: IRIS.textDim,
 					}}
 				>
 					{Math.round(frame)}/{totalFrames}f
-				</div>
+				</span>
 			</div>
 		</div>
 	);
@@ -1062,14 +1059,11 @@ const ExplanationBanner: React.FC<{
 			style={{
 				opacity: enterOpacity,
 				translate: `0px ${enterShiftY}px`,
-				backgroundColor: IRIS.bgElevated,
-				border: `1.5px solid ${isInPause ? IRIS.borderStrong : IRIS.border}`,
-				borderRadius: 18,
-				padding: "13px 20px",
+				borderLeft: `3.5px solid ${isInPause ? IRIS.irisBright : rel.fg}`,
+				padding: "4px 0 4px 18px",
 				display: "flex",
 				flexDirection: "column",
-				gap: 8,
-				boxShadow: isInPause ? `0 0 24px ${IRIS.irisGlow}` : "none",
+				gap: 7,
 			}}
 		>
 			<div
@@ -1083,7 +1077,7 @@ const ExplanationBanner: React.FC<{
 				<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
 					<span
 						style={{
-							padding: "3px 11px",
+							padding: "2px 10px",
 							borderRadius: 999,
 							backgroundColor: rel.bg,
 							color: rel.fg,
@@ -1095,9 +1089,10 @@ const ExplanationBanner: React.FC<{
 					</span>
 					<span
 						style={{
-							fontSize: 19,
+							fontSize: 20.5,
 							fontWeight: 800,
 							color: IRIS.text,
+							letterSpacing: -0.2,
 						}}
 					>
 						{step.headline}
@@ -1106,23 +1101,31 @@ const ExplanationBanner: React.FC<{
 
 				<div
 					style={{
-						padding: "4px 12px",
-						borderRadius: 999,
-						fontSize: 12,
+						display: "flex",
+						alignItems: "center",
+						gap: 6,
+						fontSize: 13,
 						fontWeight: 700,
-						backgroundColor: isInPause ? IRIS.irisGlow : IRIS.mintSoft,
-						color: isInPause ? IRIS.irisBright : IRIS.mint,
+						color: isInPause ? IRIS.iris : IRIS.mint,
 						whiteSpace: "nowrap",
 					}}
 				>
+					<span
+						style={{
+							width: 7,
+							height: 7,
+							borderRadius: 999,
+							backgroundColor: isInPause ? IRIS.iris : IRIS.mint,
+						}}
+					/>
 					{statusBadgeText}
 				</div>
 			</div>
 
 			<div
 				style={{
-					fontSize: 15,
-					lineHeight: 1.45,
+					fontSize: 15.5,
+					lineHeight: 1.5,
 					color: IRIS.textMuted,
 				}}
 			>
@@ -1131,14 +1134,11 @@ const ExplanationBanner: React.FC<{
 
 			<div
 				style={{
-					padding: "6px 12px",
-					borderRadius: 10,
-					backgroundColor: "#0E0D1B",
-					border: `1px solid ${IRIS.border}`,
 					fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",
-					fontSize: 14,
-					fontWeight: 600,
-					color: IRIS.irisSoft,
+					fontSize: 14.5,
+					fontWeight: 700,
+					color: IRIS.iris,
+					marginTop: 1,
 				}}
 			>
 				{step.formula}
@@ -1167,21 +1167,21 @@ const HandCalcTable: React.FC<{
 }> = ({ step, prevStep, isInPause, rawActionProgress, stepSpring, pauseProgress }) => {
 	const rel = getRelationPalette(step.relation);
 
-	// 像素精确对齐：Table 宽 1200, paddingLeft 24 => 网格内宽 1152
-	// 184px (行标签) + 8 * 8px (8 个间隙) + 8 * 113px (8 列) = 1152px
-	const colCenterX = (col1Based: number) => 192 + (col1Based - 1) * 121 + 56.5;
+	// 无外框开放网格精准对齐：总宽 1168 (1280 - 56*2)
+	// 192px (行标签) + 8 * 8px (8 个间隙) + 8 * 114px (8 列) = 1168px
+	const colCenterX = (col1Based: number) => 200 + (col1Based - 1) * 122 + 57;
 
-	// 各数值行中心纵坐标（相对于 Table 顶部 paddingTop: 12 内的叠加层）
+	// 各数值行中心纵坐标（相对于 HandCalcTable top: 0）
 	const rowCenterY = (key: RowKey): number => {
 		switch (key) {
 			case "pm":
-				return 152;
+				return 163;
 			case "next0":
-				return 196;
+				return 213;
 			case "next1":
-				return 240;
+				return 263;
 			case "nextval":
-				return 284;
+				return 313;
 		}
 	};
 
@@ -1385,24 +1385,20 @@ const HandCalcTable: React.FC<{
 		<div
 			style={{
 				position: "relative",
-				backgroundColor: IRIS.bgElevated,
-				border: `1.5px solid ${IRIS.border}`,
-				borderRadius: 20,
-				padding: "12px 24px 14px",
 				display: "flex",
 				flexDirection: "column",
-				gap: 4,
+				gap: 6,
 			}}
 		>
-			{/* SVG 覆盖层：顶部双箭头 + 表内来源连线 */}
+			{/* SVG 覆盖层：开放式顶部双箭头 + 表内来源连线 */}
 			<svg
-				width={1152}
-				height={316}
-				viewBox="0 0 1152 316"
+				width={1168}
+				height={352}
+				viewBox="0 0 1168 352"
 				style={{
 					position: "absolute",
-					top: 12,
-					left: 24,
+					top: 0,
+					left: 0,
 					pointerEvents: "none",
 					overflow: "visible",
 					zIndex: 3,
@@ -1411,39 +1407,30 @@ const HandCalcTable: React.FC<{
 				{/* 顶部第一根箭头：对比 / 来源位 k */}
 				{hasArrow1 && (
 					<g opacity={arrow1Opacity}>
-						<g transform={`translate(${arrow1X + arrow1LabelShift}, ${arrow1PillY})`}>
-							<rect
-								x={-52}
-								y={0}
-								width={104}
-								height={22}
-								rx={11}
-								fill={IRIS.bg}
-								stroke={rel.fg}
-								strokeWidth={1.5}
-							/>
-							<text
-								x={0}
-								y={15}
-								textAnchor="middle"
-								fill={rel.fg}
-								fontSize={12}
-								fontWeight={700}
-							>
-								{step.arrow1Label}
-							</text>
-						</g>
+						<text
+							x={arrow1X + arrow1LabelShift}
+							y={arrow1PillY + 17}
+							textAnchor="middle"
+							fill={rel.fg}
+							fontSize={12.5}
+							fontWeight={800}
+							stroke={IRIS.bg}
+							strokeWidth={4}
+							paintOrder="stroke"
+						>
+							{step.arrow1Label}
+						</text>
 						<line
 							x1={arrow1X}
 							y1={arrow1PillY + 23}
 							x2={arrow1X}
-							y2={55}
+							y2={53}
 							stroke={rel.fg}
-							strokeWidth={2.6}
+							strokeWidth={2.4}
 							strokeLinecap="round"
 						/>
 						<polygon
-							points={`${arrow1X},64 ${arrow1X - 6},53 ${arrow1X + 6},53`}
+							points={`${arrow1X},62 ${arrow1X - 5.5},51 ${arrow1X + 5.5},51`}
 							fill={rel.fg}
 						/>
 					</g>
@@ -1452,40 +1439,31 @@ const HandCalcTable: React.FC<{
 				{/* 顶部第二根箭头：当前位 j */}
 				{hasArrow2 && (
 					<g opacity={arrow2Opacity}>
-						<g transform={`translate(${arrow2X + arrow2LabelShift}, ${arrow2PillY})`}>
-							<rect
-								x={-52}
-								y={0}
-								width={104}
-								height={22}
-								rx={11}
-								fill={IRIS.bg}
-								stroke={IRIS.irisSoft}
-								strokeWidth={1.6}
-							/>
-							<text
-								x={0}
-								y={15}
-								textAnchor="middle"
-								fill={IRIS.irisSoft}
-								fontSize={12}
-								fontWeight={700}
-							>
-								{step.arrow2Label}
-							</text>
-						</g>
+						<text
+							x={arrow2X + arrow2LabelShift}
+							y={arrow2PillY + 17}
+							textAnchor="middle"
+							fill={IRIS.iris}
+							fontSize={12.5}
+							fontWeight={800}
+							stroke={IRIS.bg}
+							strokeWidth={4}
+							paintOrder="stroke"
+						>
+							{step.arrow2Label}
+						</text>
 						<line
 							x1={arrow2X}
 							y1={arrow2PillY + 23}
 							x2={arrow2X}
-							y2={55}
-							stroke={IRIS.irisSoft}
-							strokeWidth={2.6}
+							y2={53}
+							stroke={IRIS.iris}
+							strokeWidth={2.4}
 							strokeLinecap="round"
 						/>
 						<polygon
-							points={`${arrow2X},64 ${arrow2X - 6},53 ${arrow2X + 6},53`}
-							fill={IRIS.irisSoft}
+							points={`${arrow2X},62 ${arrow2X - 5.5},51 ${arrow2X + 5.5},51`}
+							fill={IRIS.iris}
 						/>
 					</g>
 				)}
@@ -1499,35 +1477,25 @@ const HandCalcTable: React.FC<{
 							} ${arrow2X} ${arrow2PillY + 34}`}
 							fill="none"
 							stroke={rel.fg}
-							strokeOpacity={0.35}
+							strokeOpacity={0.38}
 							strokeWidth={1.5}
 							strokeDasharray="4 4"
 						/>
 						{!areAdjacent && (
-							<g transform={`translate(${(arrow1X + arrow2X) / 2}, 18)`}>
-								<rect
-									x={-70}
-									y={0}
-									width={140}
-									height={20}
-									rx={10}
-									fill={IRIS.bgCard}
-									stroke={rel.fg}
-									strokeOpacity={0.6}
-									strokeWidth={1.2}
-								/>
-								<text
-									x={0}
-									y={14}
-									textAnchor="middle"
-									fill={IRIS.text}
-									fontSize={11.5}
-									fontWeight={700}
-									fontFamily="'JetBrains Mono Variable', ui-monospace, monospace"
-								>
-									{step.arrowBridge}
-								</text>
-							</g>
+							<text
+								x={(arrow1X + arrow2X) / 2}
+								y={30}
+								textAnchor="middle"
+								fill={IRIS.text}
+								fontSize={12.5}
+								fontWeight={700}
+								fontFamily="'JetBrains Mono Variable', ui-monospace, monospace"
+								stroke={IRIS.bg}
+								strokeWidth={6}
+								paintOrder="stroke"
+							>
+								{step.arrowBridge}
+							</text>
 						)}
 					</g>
 				)}
@@ -1572,15 +1540,15 @@ const HandCalcTable: React.FC<{
 				})()}
 			</svg>
 
-			{/* 浮动复制移动 + 加 X 运算胶囊层 */}
+			{/* 浮动纯数字复制移入 + 目标格内加 X 运算层（无胶囊框） */}
 			{calcOverlay && calcOverlay.opacity > 0.01 && (
 				<div
 					style={{
 						position: "absolute",
-						top: 12,
-						left: 24,
-						width: 1152,
-						height: 316,
+						top: 0,
+						left: 0,
+						width: 1168,
+						height: 352,
 						pointerEvents: "none",
 						zIndex: 6,
 					}}
@@ -1592,23 +1560,19 @@ const HandCalcTable: React.FC<{
 							top: calcOverlay.y,
 							transform: `translate(-50%, -50%) scale(${calcOverlay.scale})`,
 							opacity: calcOverlay.opacity,
-							padding: "3px 11px",
-							borderRadius: 999,
-							backgroundColor: IRIS.bgCard,
-							border: `1.8px solid ${calcOverlay.tone.fg}`,
-							boxShadow: `0 0 18px ${calcOverlay.tone.bg}`,
 							display: "flex",
-							alignItems: "center",
-							gap: 4,
+							alignItems: "baseline",
+							gap: 3,
 							fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",
 							whiteSpace: "nowrap",
+							textShadow: "0 2px 10px rgba(255, 255, 255, 0.98)",
 						}}
 					>
 						<span
 							style={{
-								fontSize: 18,
+								fontSize: 21,
 								fontWeight: 800,
-								color: IRIS.text,
+								color: calcOverlay.tone.fg,
 							}}
 						>
 							{calcOverlay.baseVal}
@@ -1618,12 +1582,9 @@ const HandCalcTable: React.FC<{
 								style={{
 									opacity: calcOverlay.plusT,
 									transform: `translateY(${interpolate(calcOverlay.plusT, [0, 1], [6, 0])}px)`,
-									fontSize: 14,
+									fontSize: 17,
 									fontWeight: 800,
-									color: calcOverlay.tone.fg,
-									backgroundColor: calcOverlay.tone.bg,
-									padding: "1px 6px",
-									borderRadius: 999,
+									color: IRIS.iris,
 								}}
 							>
 								+{calcOverlay.delta}
@@ -1634,18 +1595,18 @@ const HandCalcTable: React.FC<{
 			)}
 
 			{/* 顶部双箭头留白区 */}
-			<div style={{ height: 60 }} />
+			<div style={{ height: 62 }} />
 
-			{/* 位序与字符行 */}
+			{/* 位序与字符行（无多余小卡片框，仅对当前参与对比字符做淡彩高亮） */}
 			<div
 				style={{
 					display: "grid",
-					gridTemplateColumns: "184px repeat(8, 113px)",
+					gridTemplateColumns: "192px repeat(8, 114px)",
 					gap: 8,
 					alignItems: "center",
 				}}
 			>
-				<div style={{ paddingLeft: 4 }}>
+				<div style={{ paddingLeft: 8 }}>
 					<div style={{ fontSize: 14, fontWeight: 800, color: IRIS.text }}>
 						位序 j / 字符 P[j]
 					</div>
@@ -1667,21 +1628,21 @@ const HandCalcTable: React.FC<{
 						j >= step.suffixRange[0] &&
 						j <= step.suffixRange[1];
 
-					let borderColor: string = IRIS.border;
-					let boxBg: string = IRIS.bgCard;
+					let underlineColor: string = "rgba(0, 0, 0, 0.11)";
+					let boxBg: string = "transparent";
 					if (isArrow2) {
-						borderColor = IRIS.irisBright;
-						boxBg = "rgba(110, 106, 222, 0.24)";
+						underlineColor = IRIS.irisBright;
+						boxBg = "rgba(139, 124, 246, 0.07)";
 					} else if (isArrow1) {
-						borderColor = rel.fg;
+						underlineColor = rel.fg;
 						boxBg = rel.bg;
 					} else if (inPrefix || inSuffix) {
-						borderColor = IRIS.irisSoft;
-						boxBg = "rgba(167, 139, 250, 0.13)";
+						underlineColor = IRIS.irisSoft;
+						boxBg = "rgba(139, 124, 246, 0.05)";
 					}
 
 					const charScale = isArrow2
-						? interpolate(stepSpring, [0, 1], [1, 1.04], {
+						? interpolate(stepSpring, [0, 1], [1, 1.05], {
 								extrapolateLeft: "clamp",
 								extrapolateRight: "clamp",
 							})
@@ -1691,9 +1652,9 @@ const HandCalcTable: React.FC<{
 						<div
 							key={j}
 							style={{
-								height: 60,
-								borderRadius: 12,
-								border: `1.8px solid ${borderColor}`,
+								height: 64,
+								borderRadius: 10,
+								borderBottom: `2.5px solid ${underlineColor}`,
 								backgroundColor: boxBg,
 								display: "flex",
 								flexDirection: "column",
@@ -1740,8 +1701,8 @@ const HandCalcTable: React.FC<{
 				})}
 			</div>
 
-			{/* 4 行手算数值：紧凑无框网格 */}
-			<div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 4 }}>
+			{/* 4 行手算数值：宽裕行距的开放对齐网格 */}
+			<div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 2 }}>
 				{rows.map((row, rowIdx) => {
 					const isActivePhase =
 						(step.phase === "pm" && row.key === "pm") ||
@@ -1753,18 +1714,18 @@ const HandCalcTable: React.FC<{
 						<div
 							key={row.key}
 							style={{
-								height: 40,
+								height: 46,
 								display: "grid",
-								gridTemplateColumns: "184px repeat(8, 113px)",
+								gridTemplateColumns: "192px repeat(8, 114px)",
 								gap: 8,
 								alignItems: "center",
 								borderRadius: 10,
 								backgroundColor: isActivePhase
-									? "rgba(110, 106, 222, 0.11)"
+									? "rgba(139, 124, 246, 0.045)"
 									: "transparent",
 								borderBottom:
 									rowIdx < rows.length - 1
-										? "1px solid rgba(165, 180, 252, 0.08)"
+										? "1px solid rgba(0, 0, 0, 0.06)"
 										: "none",
 							}}
 						>
@@ -1852,7 +1813,7 @@ const HandCalcTable: React.FC<{
 											<div
 												style={{
 													position: "absolute",
-													inset: "3px 6px",
+													inset: sourceInfo.tag ? "3px 6px" : "3px 22px",
 													borderRadius: 999,
 													backgroundColor: srcTone.bg,
 													border: `1.5px solid ${srcTone.fg}`,
@@ -1871,7 +1832,7 @@ const HandCalcTable: React.FC<{
 													inset: "3px 18px",
 													borderRadius: 999,
 													border: `1.5px dashed ${row.accent}`,
-													backgroundColor: "rgba(110, 106, 222, 0.08)",
+													backgroundColor: "rgba(139, 124, 246, 0.05)",
 													opacity: interpolate(
 														pauseProgress,
 														[0, 0.5, 1],
@@ -1928,7 +1889,7 @@ const HandCalcTable: React.FC<{
 											</span>
 										)}
 
-										{sourceInfo && srcTone && (
+										{sourceInfo && srcTone && sourceInfo.tag && (
 											<span
 												style={{
 													position: "relative",
@@ -1992,7 +1953,7 @@ export default function KmpHandCalcLesson({
 
 	const rawActionProgress = interpolate(
 		frame,
-		[currentStep.actionStartFrame, currentStep.endFrame],
+		[currentStep.actionStartFrame, currentStep.actionEndFrame],
 		[0, 1],
 		{
 			extrapolateLeft: "clamp",
@@ -2005,18 +1966,14 @@ export default function KmpHandCalcLesson({
 			style={{
 				backgroundColor: IRIS.bg,
 				color: IRIS.text,
+				userSelect: "none",
+				WebkitUserSelect: "none",
 				fontFamily:
 					"'Roboto', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif",
-				padding: "22px 40px 18px",
+				padding: "26px 56px 20px",
 				display: "flex",
 				flexDirection: "column",
 				justifyContent: "space-between",
-				backgroundImage: `
-					radial-gradient(circle at 14% 12%, rgba(110, 106, 222, 0.20) 0%, transparent 42%),
-					radial-gradient(circle at 86% 88%, rgba(139, 92, 246, 0.16) 0%, transparent 46%),
-					radial-gradient(rgba(165, 180, 252, 0.08) 1.2px, transparent 1.2px)
-				`,
-				backgroundSize: "100% 100%, 100% 100%, 26px 26px",
 			}}
 		>
 			<HeaderBar
@@ -2046,6 +2003,8 @@ export default function KmpHandCalcLesson({
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "space-between",
+					paddingTop: 10,
+					borderTop: "1px solid rgba(0, 0, 0, 0.06)",
 					fontSize: 12.5,
 					color: IRIS.textDim,
 				}}
@@ -2054,7 +2013,7 @@ export default function KmpHandCalcLesson({
 					公式速记：next₁[j] = PM[j-1] + 1　｜　nextval[j] = (P[j]==P[k]) ? nextval[k] : k
 				</span>
 				<span style={{ color: IRIS.irisSoft, fontWeight: 600 }}>
-					Iris Dark · 408 KMP Hand-Calc
+					Aqua Blog · 408 KMP Hand-Calc
 				</span>
 			</div>
 		</AbsoluteFill>

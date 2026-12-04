@@ -14,6 +14,7 @@ export interface RemotionCompositionMeta<
 	subtitle?: string;
 	badge?: string;
 	stageBg?: string;
+	stageAccent?: string;
 	durationInFrames: number;
 	fps: number;
 	width: number;
