@@ -106,14 +106,14 @@ function buildNext0Steps(): StepSpec[] {
 			id: "next0-1",
 			phase: "next0",
 			chapterTitle: "03 逐位求 0 起点 next₀",
-			badge: "next₀[0] · 边界 -1",
+			badge: "next₀[0] · 直接记忆 -1",
 			pauseSec: 2.1,
 			actionSec: 0.7,
 			targetCell: { row: "next0", col: 1 },
 			relation: "shift",
-			headline: "求 next₀[0]（第 1 位）：0 起点规定首位固定填入 -1",
-			reason: "不需要对比字符：当模式串在最开头 j=0 失配时，约定用 -1 标记主串与模式串同时右移 1 位。",
-			formula: "边界定义：next₀[0] = -1（之后每位只需直接抄左上方 PM 值）",
+			headline: "求 next₀[0]（第 1 位）：非前值推导，直接记忆固定填 -1",
+			reason: "注意！这里不是抄左上方 PM！0 起点约定首位 j=0 失配时主串与模式串同步右移，必须直接固定记住 next₀[0] = -1。",
+			formula: "【直接记忆】next₀[0] = -1（非 PM 推导，之后 j≥1 才右移抄左上方 PM[j-1]）",
 			revealedPm: 8,
 			revealedNext0: 1,
 			revealedNext1: 0,
@@ -178,7 +178,7 @@ function buildNext1Steps(): StepSpec[] {
 			id: "next1-1",
 			phase: "next1",
 			chapterTitle: "04 逐位求 1 起点 next₁",
-			badge: "next₁[1] · 边界 0",
+			badge: "next₁[1] · 直接记忆 0",
 			pauseSec: 2.1,
 			actionSec: 1.5,
 			targetCell: { row: "next1", col: 1 },
@@ -206,9 +206,9 @@ function buildNext1Steps(): StepSpec[] {
 				tone: "iris",
 			},
 			relation: "plus1",
-			headline: "求 next₁[1]：复制上方 -1 移入并加 1，过渡得到 0",
-			reason: "1 起点模式下，第 1 位失配后记作 next₁[1] = 0，相当于把上方 next₀ 的 -1 下移并 +1。",
-			formula: "next₁[1] = next₀[0] + 1 = -1 + 1 = 0",
+			headline: "求 next₁[1]：直接记忆固定为 0（亦可看作上方 -1 加 1）",
+			reason: "1 起点教材考场可直接背记首位 next₁[1] = 0（表示第 1 位失配后需 i++、j++ 同步右移），也等价于 next₀[0]=-1 加 1。",
+			formula: "【直接记忆】next₁[1] = 0（= next₀[0] + 1 = -1 + 1）",
 			revealedPm: 8,
 			revealedNext0: 8,
 			revealedNext1: 1,
@@ -285,16 +285,16 @@ const RAW_STEPS: StepSpec[] = [
 		id: "pm-1",
 		phase: "pm",
 		chapterTitle: "02 逐位手算 PM 值",
-		badge: "PM[1] · 首字符边界",
+		badge: "PM[1] · 直接记忆 0",
 		pauseSec: 2.0,
 		actionSec: 0.7,
 		arrow2Col: 1,
 		arrow2Label: "当前 j=1",
 		targetCell: { row: "pm", col: 1 },
 		relation: "rule",
-		headline: "算 PM[1]：前 1 个字符 \"a\" 不存在真前后缀",
-		reason: "真前后缀长度必须严格小于当前子串长度，单字符 \"a\" 的真前后缀集合为空，因此 PM[1] 必为 0。",
-		formula: "P[1..1] = \"a\"，无真前后缀  =>  PM[1] = 0",
+		headline: "算 PM[1]：非前值推导，单字符固定直接记忆为 0",
+		reason: "前面没有任何历史数据可参考！单字符 \"a\" 的真前后缀集合为空，任何串的 PM[1] 均固定为 0，做题直接写 0 即可。",
+		formula: "【直接记忆】任何模式串首字符恒有 PM[1] = 0（非前值推导）",
 		revealedPm: 1,
 		revealedNext0: 0,
 		revealedNext1: 0,
@@ -538,7 +538,7 @@ const RAW_STEPS: StepSpec[] = [
 		id: "nv-1",
 		phase: "nextval",
 		chapterTitle: "05 逐位递推 nextval",
-		badge: "nextval[1] · 边界固定",
+		badge: "nextval[1] · 直接记忆 0",
 		pauseSec: 2.0,
 		actionSec: 0.9,
 		arrow2Col: 1,
@@ -561,9 +561,9 @@ const RAW_STEPS: StepSpec[] = [
 			tone: "iris",
 		},
 		relation: "rule",
-		headline: "算 nextval[1]：第 1 位没有可回退的左位，恒等于 0",
-		reason: "无论模式串首字符是什么，408 教材中 1 起点的 nextval[1] 固定与 next₁[1] 一致，直接抄下 0。",
-		formula: "规则起点：nextval[1] = 0（后面每位先查 k = next₁[j]，再比 P[j] 与 P[k]）",
+		headline: "算 nextval[1]：首位没有可比较的 k，固定直接记忆为 0",
+		reason: "无论模式串首字符是什么，408 教材 1 起点 nextval[1] 固定等于 0（0 起点固定 -1），直接记住填 0，从 j≥2 起才比 P[j] 与 P[k]。",
+		formula: "【直接记忆】nextval[1] = 0（j≥2 起才需先查 k=next₁[j] 再对比 P[j] 与 P[k]）",
 		revealedPm: 8,
 		revealedNext0: 8,
 		revealedNext1: 8,
@@ -1797,6 +1797,8 @@ const HandCalcTable: React.FC<{
 									digitOpacity <= 0.02 &&
 									!(calcOverlay && calcOverlay.opacity > 0.15 && rawActionProgress > 0.25);
 
+								const isFixedMemorized = j === 1;
+
 								return (
 									<div
 										key={j}
@@ -1831,8 +1833,8 @@ const HandCalcTable: React.FC<{
 													position: "absolute",
 													inset: "3px 18px",
 													borderRadius: 999,
-													border: `1.5px dashed ${row.accent}`,
-													backgroundColor: "rgba(139, 124, 246, 0.05)",
+													border: `1.5px dashed ${isFixedMemorized ? "#0D9488" : row.accent}`,
+													backgroundColor: isFixedMemorized ? "rgba(13, 148, 136, 0.06)" : "rgba(139, 124, 246, 0.05)",
 													opacity: interpolate(
 														pauseProgress,
 														[0, 0.5, 1],
@@ -1848,8 +1850,8 @@ const HandCalcTable: React.FC<{
 													position: "absolute",
 													inset: "2px 14px",
 													borderRadius: 999,
-													backgroundColor: IRIS.irisGlow,
-													border: `1.5px solid ${row.accent}`,
+													backgroundColor: isFixedMemorized ? "rgba(13, 148, 136, 0.08)" : IRIS.irisGlow,
+													border: `1.5px solid ${isFixedMemorized ? "#0D9488" : row.accent}`,
 													opacity: newHaloOpacity,
 												}}
 											/>
@@ -1863,12 +1865,14 @@ const HandCalcTable: React.FC<{
 													fontFamily:
 														"'JetBrains Mono Variable', ui-monospace, monospace",
 													fontSize: 21,
-													fontWeight: newlyShown || sourceInfo ? 800 : 700,
+													fontWeight: newlyShown || sourceInfo || isFixedMemorized ? 800 : 700,
 													color: sourceInfo
 														? srcTone?.fg
-														: newlyShown
-															? row.accent
-															: IRIS.text,
+														: isFixedMemorized
+															? "#0D9488"
+															: newlyShown
+																? row.accent
+																: IRIS.text,
 													opacity: digitOpacity,
 													translate: `0px ${digitShiftY}px`,
 													scale: String(digitScale),
@@ -1880,7 +1884,7 @@ const HandCalcTable: React.FC<{
 											<span
 												style={{
 													fontSize: 15,
-													color: isTargetCell ? row.accent : IRIS.textDim,
+													color: isTargetCell ? (isFixedMemorized ? "#0D9488" : row.accent) : IRIS.textDim,
 													opacity: showWaitingPlaceholder ? 0.9 : 0.22,
 													fontWeight: isTargetCell ? 700 : 400,
 												}}
@@ -1910,6 +1914,33 @@ const HandCalcTable: React.FC<{
 						</div>
 					);
 				})}
+			</div>
+
+			{/* 青绿数字图例说明 */}
+			<div
+				style={{
+					marginTop: 8,
+					paddingLeft: 8,
+					display: "flex",
+					alignItems: "center",
+					gap: 8,
+					fontSize: 12,
+					color: IRIS.textMuted,
+				}}
+			>
+				<span
+					style={{
+						width: 8,
+						height: 8,
+						borderRadius: 99,
+						backgroundColor: "#0D9488",
+						display: "inline-block",
+					}}
+				/>
+				<span>
+					<strong style={{ color: "#0D9488" }}>青绿色数字</strong>
+					：非前序数据推算，属于固定边界必须直接记忆（PM[1]=0 · next₀[0]=-1 · next₁[1]=0 · nextval[1]=0）
+				</span>
 			</div>
 		</div>
 	);

@@ -70,6 +70,10 @@ type BTreeFlowSpec =
 	| { kind: "none" }
 	| { kind: "fly"; text: string; from: { x: number; y: number }; to: { x: number; y: number }; tone: ToneKind }
 	| {
+			kind: "route";
+			waypoints: Array<{ x: number; y: number; text: string; tone: ToneKind }>;
+	  }
+	| {
 			kind: "dual-fly";
 			a: { text: string; from: { x: number; y: number }; to: { x: number; y: number }; tone: ToneKind };
 			b: { text: string; from: { x: number; y: number }; to: { x: number; y: number }; tone: ToneKind };
@@ -121,12 +125,12 @@ const RAW_STEPS: StepSpec[] = [
 		tone: "iris",
 		headline: "5 阶 B 树：根至少 1 键，其余节点关键字严格落在 [2, 4] 之间",
 		reason: "下面我们自始至终只用同一棵 5 阶 B 树演练全部情况！n 个关键字节点有 n+1 棵子树，所有外部失败节点 F 全位于同一底层。",
-		ruleFormula: "m=5 ⇒ 上限 m−1=4，非根下限 ⌈m/2⌉−1=2；树中当前 16 键对应 17 个失败节点 F",
+		ruleFormula: "m=5 ⇒ 上限 m−1=4，非根下限 ⌈m/2⌉−1=2；树中当前 15 键对应 16 个失败节点 F",
 		statusActionText: "标出底层失败节点 F",
 		before: {
 			nodes: [
 				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "active", label: "满根 [20,40,60,80] (4/4)" },
-				{ id: "l1", keys: [10, 15, 18], x: 76, y: 196, state: "normal", label: "3键" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal", label: "2键" },
 				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal", label: "2键(下限)" },
 				{ id: "l3", keys: [45, 50], x: 356, y: 196, state: "normal", label: "2键" },
 				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal", label: "2键" },
@@ -141,13 +145,13 @@ const RAW_STEPS: StepSpec[] = [
 			],
 			height: 2,
 			showNullLeaves: false,
-			statusChip: "初始 5 阶 B 树：h = 2，共 16 个关键字",
+			statusChip: "初始 5 阶 B 树：h = 2，共 15 个关键字",
 			statusSub: "所有非根节点均满足 2 ≤ keys ≤ 4",
 		},
 		after: {
 			nodes: [
 				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "active", label: "根 (5 棵子树)" },
-				{ id: "l1", keys: [10, 15, 18], x: 76, y: 196, state: "normal" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
 				{ id: "l3", keys: [45, 50], x: 356, y: 196, state: "normal" },
 				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
@@ -162,31 +166,32 @@ const RAW_STEPS: StepSpec[] = [
 			],
 			height: 2,
 			showNullLeaves: true,
-			statusChip: "共有 n+1 = 16+1 = 17 个失败节点 F",
+			statusChip: "共有 n+1 = 15+1 = 16 个失败节点 F",
 			statusSub: "所有空指针失败节点同处最底一层",
 		},
 		flow: { kind: "none" },
 	},
 
-	// ============ 02 同一棵树内完成插入：直接插 → 填满 → 叶分裂 → 根级联分裂长高 (h: 2→3) ============
+	// ============ 02 同一棵树内完成插入：每次先从根逐层比大小找位置，再插入，再调分裂 ============
 	{
 		id: "ins-55",
 		mode: "insert",
-		chapterTitle: "02 插入与级联分裂",
-		badge: "插入① · 叶子未满直接插 55",
+		chapterTitle: "02 查找定位与级联分裂",
+		badge: "插入① · 查根比对再插 55",
 		pauseSec: 1.4,
-		actionSec: 0.9,
+		actionSec: 1.9,
+		holdSec: 0.9,
 		tone: "cyan",
-		headline: "情况 1（未满直接插）：插入 55，经 40 < 55 < 60 落入 [45, 50] 得 [45, 50, 55]",
-		reason: "B 树插入一律先查找到最底层终端节点；[45, 50] 仅 2 键（< 上限 4），直接有序嵌入即可。",
-		ruleFormula: "40 < 55 < 60 ⇒ 落入第 3 叶 [45, 50] → [45, 50, 55]（3 ≤ 4，无需分裂）",
-		statusActionText: "55 直接插入第 3 叶",
+		headline: "情况 1（逐层找位 + 未满直插）：55 先从根比较 40 < 55 < 60，下行定位第 3 叶再插入",
+		reason: "插入不能凭空飞入：先在根比出 40 < 55 < 60 沿第 3 指针下到 [45, 50]，再比 55 > 50 嵌入末尾得 [45, 50, 55]。",
+		ruleFormula: "根比: 40<55<60 ↓  ⇒  叶比: 55>50  ⇒  嵌入 [45, 50, 55]（未满 3 ≤ 4）",
+		statusActionText: "根比较 → 下行 → 嵌入 55",
 		before: {
 			nodes: [
-				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "normal" },
-				{ id: "l1", keys: [10, 15, 18], x: 76, y: 196, state: "normal" },
+				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "active" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
-				{ id: "l3", keys: [45, 50], x: 356, y: 196, state: "active", label: "40<55<60" },
+				{ id: "l3", keys: [45, 50], x: 356, y: 196, state: "active", label: "目标第 3 叶" },
 				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
 				{ id: "l5", keys: [85, 90, 95], x: 660, y: 196, state: "normal" },
 			],
@@ -199,13 +204,13 @@ const RAW_STEPS: StepSpec[] = [
 			],
 			activeEdgeIdx: [2],
 			height: 2,
-			statusChip: "待插入：55（定位至第 3 叶）",
-			statusSub: "该叶仅有 2 键，还有 2 个空位",
+			statusChip: "待插入：55（从根 [20,40,60,80] 开始对比）",
+			statusSub: "先查到第 3 个终端节点再确认是否有空位",
 		},
 		after: {
 			nodes: [
 				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "normal" },
-				{ id: "l1", keys: [10, 15, 18], x: 76, y: 196, state: "rich", label: "3键富余" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
 				{ id: "l3", keys: [45, 50, 55], x: 356, y: 196, state: "rich", highlightKeyIdx: 2, label: "3键富余" },
 				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
@@ -219,31 +224,38 @@ const RAW_STEPS: StepSpec[] = [
 				["r", "l5"],
 			],
 			height: 2,
-			statusChip: "55 插入完成 → 第 1、第 3 叶均为 3 键富余态",
-			statusSub: "为 [25, 30] 两侧都构造了可借位的富余兄弟",
+			statusChip: "55 定位并插入完成 → 第 3 叶转为 3 键富余态",
+			statusSub: "未超出上限 4，无需调整",
 		},
-		flow: { kind: "fly", text: "+55", from: { x: 356, y: 274 }, to: { x: 392, y: 196 }, tone: "cyan" },
+		flow: {
+			kind: "route",
+			waypoints: [
+				{ x: 390, y: 18, text: "查根: 40<55<60 ↓", tone: "iris" },
+				{ x: 392, y: 162, text: "55>50 插入!", tone: "cyan" },
+			],
+		},
 	},
 	{
 		id: "ins-100",
 		mode: "insert",
-		chapterTitle: "02 插入与级联分裂",
-		badge: "插入② · 插入 100 填满第 5 叶",
+		chapterTitle: "02 查找定位与级联分裂",
+		badge: "插入② · 查根右进插 100",
 		pauseSec: 1.3,
-		actionSec: 0.85,
+		actionSec: 1.9,
+		holdSec: 0.9,
 		tone: "cyan",
-		headline: "继续插入 100：100 > 80 落入最右叶，填满 4/4 键 [85, 90, 95, 100]",
-		reason: "第 5 叶现在达到单节点最大关键字上限 m−1=4，下一步再插就会触发上溢！",
-		ruleFormula: "100 > 80 ⇒ 最右叶变为 [85, 90, 95, 100]（4/4 满员）",
-		statusActionText: "100 填满最右叶",
+		headline: "插入 100：从根对比 100 > 80 走最右指针，落入最右叶 [85, 90, 95, 100]",
+		reason: "先在根节点与最大键 80 比较（100 > 80），沿最右分支进第 5 叶，再比 100 > 95 插入末尾（4/4 满）。",
+		ruleFormula: "根比: 100>80 ↘  ⇒  叶比: 100>95  ⇒  [85, 90, 95, 100]（满 4 键）",
+		statusActionText: "根比较 100>80 → 嵌入右叶",
 		before: {
 			nodes: [
-				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "normal" },
-				{ id: "l1", keys: [10, 15, 18], x: 76, y: 196, state: "normal" },
+				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "active" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
 				{ id: "l3", keys: [45, 50, 55], x: 356, y: 196, state: "normal" },
 				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
-				{ id: "l5", keys: [85, 90, 95], x: 660, y: 196, state: "active" },
+				{ id: "l5", keys: [85, 90, 95], x: 660, y: 196, state: "active", label: "目标第 5 叶" },
 			],
 			edges: [
 				["r", "l1"],
@@ -254,13 +266,13 @@ const RAW_STEPS: StepSpec[] = [
 			],
 			activeEdgeIdx: [4],
 			height: 2,
-			statusChip: "待插入：100 → 最右叶 [85, 90, 95]",
-			statusSub: "4 键仍未越界",
+			statusChip: "待插入：100（先在根比出 100 > 80）",
+			statusSub: "沿最右指针下行至第 5 叶",
 		},
 		after: {
 			nodes: [
-				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "normal", label: "注意：根也已满 4/4！" },
-				{ id: "l1", keys: [10, 15, 18], x: 76, y: 196, state: "normal" },
+				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "normal", label: "注意：根与第5叶均满 4/4！" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
 				{ id: "l3", keys: [45, 50, 55], x: 356, y: 196, state: "normal" },
 				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
@@ -274,28 +286,55 @@ const RAW_STEPS: StepSpec[] = [
 				["r", "l5"],
 			],
 			height: 2,
-			statusChip: "最右叶与根节点同时处于 4/4 满员态！",
-			statusSub: "再往最右叶插一个数将引发罕见的『连续级联分裂』",
+			statusChip: "最右叶与根节点同时达到 4/4 满员态！",
+			statusSub: "下一步插入 92 将先定位插入叶，再触发级联分裂",
 		},
-		flow: { kind: "fly", text: "+100", from: { x: 730, y: 124 }, to: { x: 712, y: 196 }, tone: "cyan" },
+		flow: {
+			kind: "route",
+			waypoints: [
+				{ x: 448, y: 18, text: "查根: 100>80 ↘", tone: "iris" },
+				{ x: 710, y: 162, text: "100>95 插入!", tone: "cyan" },
+			],
+		},
 	},
 	{
-		id: "ins-92-leaf",
+		id: "ins-92-find",
 		mode: "insert",
-		chapterTitle: "02 插入与级联分裂",
-		badge: "插入③ · 插 92 触发叶子上溢分裂",
-		pauseSec: 1.5,
-		actionSec: 1.1,
-		holdSec: 1.0,
-		tone: "amber",
-		headline: "情况 2（叶节点上溢分裂）：插 92 成 5 键 [85, 90, 92*, 95, 100]，中位 92 上移！",
-		reason: "第 ⌈5/2⌉ = 3 位 92 向上挤入父节点，原叶拆成 [85, 90] 与 [95, 100]；但注意父根原本就满了！",
-		ruleFormula: "[85, 90, 92*, 95, 100] ⇒ 92 ↑ 进父根；左留 [85, 90]，右留 [95, 100]",
-		statusActionText: "叶分裂 · 92 上升挤父",
+		chapterTitle: "02 查找定位与级联分裂",
+		badge: "插入③a · 先查根定位再插 92",
+		pauseSec: 1.4,
+		actionSec: 2.0,
+		holdSec: 1.2,
+		tone: "rose",
+		headline: "插 92 第一步（先查找再落位）：根比 92 > 80 进最右叶，比 90 < 92 < 95 插入引发上溢！",
+		reason: "必须先把 92 从根一路比较下来放入 [85, 90, 95, 100] 中间，形成 5 键 [85, 90, 92, 95, 100] 上溢态，然后才开始分裂调整！",
+		ruleFormula: "根比: 92>80 ↘  ⇒  叶比: 90<92<95  ⇒  [85, 90, 92*, 95, 100]（5 键上溢！）",
+		statusActionText: "根比较 92>80 → 落叶上溢",
 		before: {
 			nodes: [
-				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "active", label: "根已满 4/4 即将接纳 92！" },
-				{ id: "l1", keys: [10, 15, 18], x: 76, y: 196, state: "normal" },
+				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "active" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
+				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
+				{ id: "l3", keys: [45, 50, 55], x: 356, y: 196, state: "normal" },
+				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
+				{ id: "l5", keys: [85, 90, 95, 100], x: 660, y: 196, state: "active", label: "比较 90 < 92 < 95" },
+			],
+			edges: [
+				["r", "l1"],
+				["r", "l2"],
+				["r", "l3"],
+				["r", "l4"],
+				["r", "l5"],
+			],
+			activeEdgeIdx: [4],
+			height: 2,
+			statusChip: "待插入：92（从根逐层查找落入第 5 叶）",
+			statusSub: "先插入后判断是否超限（4→5 即将上溢）",
+		},
+		after: {
+			nodes: [
+				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "normal", label: "父根也满 4/4！" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
 				{ id: "l3", keys: [45, 50, 55], x: 356, y: 196, state: "normal" },
 				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
@@ -306,7 +345,56 @@ const RAW_STEPS: StepSpec[] = [
 					y: 196,
 					state: "overflow",
 					highlightKeyIdx: 2,
-					label: "上溢 5 键！取中位 92",
+					label: "落入后上溢 5 键 (>4)！",
+				},
+			],
+			edges: [
+				["r", "l1"],
+				["r", "l2"],
+				["r", "l3"],
+				["r", "l4"],
+				["r", "l5"],
+			],
+			height: 2,
+			statusChip: "92 已按大小插进 90 与 95 之间 → 触发 5 键上溢",
+			statusSub: "下一步取第 ⌈5/2⌉ = 3 位 92 向上分裂调整！",
+		},
+		flow: {
+			kind: "route",
+			waypoints: [
+				{ x: 448, y: 18, text: "查根: 92>80 ↘", tone: "iris" },
+				{ x: 660, y: 162, text: "90<92<95 上溢!", tone: "rose" },
+			],
+		},
+	},
+	{
+		id: "ins-92-leaf",
+		mode: "insert",
+		chapterTitle: "02 查找定位与级联分裂",
+		badge: "插入③b · 叶子上溢分裂（92 ↑）",
+		pauseSec: 1.4,
+		actionSec: 1.1,
+		holdSec: 1.1,
+		tone: "amber",
+		headline: "情况 2（叶分裂调整）：[85, 90, 92*, 95, 100] 取中位 92 上移进父根！",
+		reason: "第 3 位 92 升入父根 [20, 40, 60, 80]，原叶裂成 [85, 90] 与 [95, 100]；但父根接纳 92 后也满溢出成 5 键！",
+		ruleFormula: "[85, 90, 92*, 95, 100] ⇒ 92 ↑ 挤入父根成 [20, 40, 60, 80, 92]（父根上溢！）",
+		statusActionText: "叶分裂 · 92 上升挤父",
+		before: {
+			nodes: [
+				{ id: "r", keys: [20, 40, 60, 80], x: 390, y: 58, state: "active", label: "根已满 4/4 即将接纳 92" },
+				{ id: "l1", keys: [10, 15], x: 76, y: 196, state: "normal" },
+				{ id: "l2", keys: [25, 30], x: 222, y: 196, state: "normal" },
+				{ id: "l3", keys: [45, 50, 55], x: 356, y: 196, state: "normal" },
+				{ id: "l4", keys: [65, 70], x: 492, y: 196, state: "normal" },
+				{
+					id: "l5",
+					keys: [85, 90, 92, 95, 100],
+					x: 660,
+					y: 196,
+					state: "overflow",
+					highlightKeyIdx: 2,
+					label: "取中位 92 ↑",
 				},
 			],
 			edges: [
@@ -318,8 +406,8 @@ const RAW_STEPS: StepSpec[] = [
 			],
 			activeEdgeIdx: [4],
 			height: 2,
-			statusChip: "92 插入右叶 → 第 1 层分裂触发",
-			statusSub: "中位 92 升入父根 [20, 40, 60, 80]",
+			statusChip: "第 1 级调整：叶子分裂 92 上升",
+			statusSub: "中位 92 进父根，左右各留 2 键",
 		},
 		after: {
 			nodes: [
@@ -332,7 +420,7 @@ const RAW_STEPS: StepSpec[] = [
 					highlightKeyIdx: 2,
 					label: "父根也上溢 5 键 (>4)！取中位 60",
 				},
-				{ id: "l1", keys: [10, 15, 18], x: 66, y: 248, state: "normal" },
+				{ id: "l1", keys: [10, 15], x: 66, y: 248, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 192, y: 248, state: "normal" },
 				{ id: "l3", keys: [45, 50, 55], x: 316, y: 248, state: "normal" },
 				{ id: "l4", keys: [65, 70], x: 454, y: 248, state: "normal" },
@@ -348,19 +436,19 @@ const RAW_STEPS: StepSpec[] = [
 				["r", "l6"],
 			],
 			height: 2,
-			statusChip: "连续上溢！根接纳 92 后也变成 5 键 (>4)",
-			statusSub: "父节点必须继续取第 3 位 60 向上分裂",
+			statusChip: "连续上溢！父根变成 [20, 40, 60*, 80, 92]",
+			statusSub: "必须继续取根第 3 位 60 向上分裂",
 		},
 		flow: { kind: "fly", text: "92 ↑", from: { x: 660, y: 196 }, to: { x: 472, y: 58 }, tone: "amber" },
 	},
 	{
 		id: "ins-92-root",
 		mode: "insert",
-		chapterTitle: "02 插入与级联分裂",
-		badge: "插入④ · 根也分裂！树高 2 → 3",
-		pauseSec: 1.6,
+		chapterTitle: "02 查找定位与级联分裂",
+		badge: "插入③c · 根也分裂！树高 2 → 3",
+		pauseSec: 1.4,
 		actionSec: 1.15,
-		holdSec: 1.4,
+		holdSec: 1.2,
 		tone: "iris",
 		headline: "情况 3（级联分裂长高）：满根 [20, 40, 60*, 80, 92] 裂变，60 登顶建第 3 层新根！",
 		reason: "仅当『根节点』分裂时 B 树高度才会 +1：60 升为顶根，原根拆成左右两内部节点 [20, 40] 与 [80, 92] 各领 3 子树！",
@@ -377,7 +465,7 @@ const RAW_STEPS: StepSpec[] = [
 					highlightKeyIdx: 2,
 					label: "根上溢 5 键 → 中位 60 升顶",
 				},
-				{ id: "l1", keys: [10, 15, 18], x: 66, y: 248, state: "normal" },
+				{ id: "l1", keys: [10, 15], x: 66, y: 248, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 192, y: 248, state: "normal" },
 				{ id: "l3", keys: [45, 50, 55], x: 316, y: 248, state: "normal" },
 				{ id: "l4", keys: [65, 70], x: 454, y: 248, state: "normal" },
@@ -393,15 +481,15 @@ const RAW_STEPS: StepSpec[] = [
 				["r", "l6"],
 			],
 			height: 2,
-			statusChip: "准备执行第 2 级（根节点）分裂",
-			statusSub: "60 将带着整棵树长高到第 3 层",
+			statusChip: "第 2 级调整：根节点分裂",
+			statusSub: "60 上升建新顶根，整棵树长高到 3 层",
 		},
 		after: {
 			nodes: [
 				{ id: "top", keys: [60], x: 390, y: 40, state: "promoted", highlightKeyIdx: 0, label: "第 3 层新根 [60]" },
 				{ id: "m1", keys: [20, 40], x: 192, y: 132, state: "normal" },
 				{ id: "m2", keys: [80, 92], x: 580, y: 132, state: "normal" },
-				{ id: "l1", keys: [10, 15, 18], x: 66, y: 248, state: "rich" },
+				{ id: "l1", keys: [10, 15], x: 66, y: 248, state: "normal" },
 				{ id: "l2", keys: [25, 30], x: 192, y: 248, state: "normal" },
 				{ id: "l3", keys: [45, 50, 55], x: 316, y: 248, state: "rich" },
 				{ id: "l4", keys: [65, 70], x: 454, y: 248, state: "normal" },
@@ -419,10 +507,85 @@ const RAW_STEPS: StepSpec[] = [
 				["m2", "l6"],
 			],
 			height: 3,
-			statusChip: "3 层 5 阶 B 树建成（h = 3，共 19 键）",
-			statusSub: "接下来所有删除情况全部在这同一棵 3 层树上完成！",
+			statusChip: "树已长高至 3 层（h = 3）",
+			statusSub: "再用这棵 3 层树演示一次『3 层逐级查找再插入 18』！",
 		},
 		flow: { kind: "fly", text: "60 ↑ 升新根", from: { x: 390, y: 120 }, to: { x: 390, y: 40 }, tone: "iris" },
+	},
+	{
+		id: "ins-18",
+		mode: "insert",
+		chapterTitle: "02 查找定位与级联分裂",
+		badge: "插入④ · 3层树逐级查根定位 18",
+		pauseSec: 1.5,
+		actionSec: 2.5,
+		holdSec: 1.2,
+		tone: "mint",
+		headline: "3 层全路径查找再插入 18：顶根 18 < 60 → 内层 18 < 20 → 落最左叶 [10, 15, 18]",
+		reason: "清晰感受完整检索路线：第 1 层比 60 往左，第 2 层比 20 往左，到第 3 层最左叶比 18 > 15 落入末尾，形成 3 键富余叶！",
+		ruleFormula: "顶根 18<60 ↙  ⇒  内层 18<20 ↙  ⇒  最左叶 18>15 插入 [10, 15, 18]（3 键）",
+		statusActionText: "3层查找 → 嵌入 18",
+		before: {
+			nodes: [
+				{ id: "top", keys: [60], x: 390, y: 40, state: "active" },
+				{ id: "m1", keys: [20, 40], x: 192, y: 132, state: "active" },
+				{ id: "m2", keys: [80, 92], x: 580, y: 132, state: "normal" },
+				{ id: "l1", keys: [10, 15], x: 66, y: 248, state: "active", label: "目标第 1 叶" },
+				{ id: "l2", keys: [25, 30], x: 192, y: 248, state: "normal" },
+				{ id: "l3", keys: [45, 50, 55], x: 316, y: 248, state: "rich" },
+				{ id: "l4", keys: [65, 70], x: 454, y: 248, state: "normal" },
+				{ id: "l5", keys: [85, 90], x: 580, y: 248, state: "normal" },
+				{ id: "l6", keys: [95, 100], x: 706, y: 248, state: "normal" },
+			],
+			edges: [
+				["top", "m1"],
+				["top", "m2"],
+				["m1", "l1"],
+				["m1", "l2"],
+				["m1", "l3"],
+				["m2", "l4"],
+				["m2", "l5"],
+				["m2", "l6"],
+			],
+			activeEdgeIdx: [0, 2],
+			height: 3,
+			statusChip: "待插入：18（从 3 层顶根逐层比较查找）",
+			statusSub: "第 1 层 18<60 → 第 2 层 18<20 → 第 3 层 [10, 15]",
+		},
+		after: {
+			nodes: [
+				{ id: "top", keys: [60], x: 390, y: 40, state: "normal" },
+				{ id: "m1", keys: [20, 40], x: 192, y: 132, state: "normal" },
+				{ id: "m2", keys: [80, 92], x: 580, y: 132, state: "normal" },
+				{ id: "l1", keys: [10, 15, 18], x: 66, y: 248, state: "rich", highlightKeyIdx: 2, label: "3键富余" },
+				{ id: "l2", keys: [25, 30], x: 192, y: 248, state: "normal" },
+				{ id: "l3", keys: [45, 50, 55], x: 316, y: 248, state: "rich" },
+				{ id: "l4", keys: [65, 70], x: 454, y: 248, state: "normal" },
+				{ id: "l5", keys: [85, 90], x: 580, y: 248, state: "normal" },
+				{ id: "l6", keys: [95, 100], x: 706, y: 248, state: "normal" },
+			],
+			edges: [
+				["top", "m1"],
+				["top", "m2"],
+				["m1", "l1"],
+				["m1", "l2"],
+				["m1", "l3"],
+				["m2", "l4"],
+				["m2", "l5"],
+				["m2", "l6"],
+			],
+			height: 3,
+			statusChip: "3 层 B 树构建完成（h = 3，共 19 键）",
+			statusSub: "接下来所有删除情况全部在这同一棵 3 层树上完成！",
+		},
+		flow: {
+			kind: "route",
+			waypoints: [
+				{ x: 368, y: 16, text: "顶根: 18<60 ↙", tone: "iris" },
+				{ x: 170, y: 108, text: "内层: 18<20 ↙", tone: "cyan" },
+				{ x: 96, y: 214, text: "18>15 插入!", tone: "mint" },
+			],
+		},
 	},
 
 	// ============ 03 同一棵树内完成全部删除：双侧均可借 → 直接删 → 非叶双替代 → 双侧合并与自然降高 (h: 3→2) ============
@@ -1014,7 +1177,12 @@ export default function BTreeOpsLesson({
 
 	const showAfter =
 		!isInPause &&
-		rawActionProgress >= (currentStep.mode === "intro" ? 0.2 : 0.65);
+		rawActionProgress >=
+			(currentStep.mode === "intro"
+				? 0.2
+				: currentStep.flow.kind === "route"
+					? 0.82
+					: 0.65);
 	const viewState = showAfter ? currentStep.after : currentStep.before;
 
 	const nodeMap = new Map(viewState.nodes.map((n) => [n.id, n]));
@@ -1373,6 +1541,88 @@ export default function BTreeOpsLesson({
 								extrapolateLeft: "clamp",
 								extrapolateRight: "clamp",
 							});
+							if (currentStep.flow.kind === "route") {
+								const wps = currentStep.flow.waypoints;
+								const n = wps.length;
+								let px = wps[n - 1].x;
+								let py = wps[n - 1].y;
+								let curText = wps[n - 1].text;
+								let curTone = wps[n - 1].tone;
+
+								if (n === 2) {
+									if (rawActionProgress < 0.34) {
+										px = wps[0].x;
+										py = wps[0].y;
+										curText = wps[0].text;
+										curTone = wps[0].tone;
+									} else if (rawActionProgress < 0.72) {
+										const tSeg = interpolate(rawActionProgress, [0.34, 0.72], [0, 1], {
+											easing: Easing.bezier(0.22, 1, 0.36, 1),
+										});
+										px = interpolate(tSeg, [0, 1], [wps[0].x, wps[1].x]);
+										py = interpolate(tSeg, [0, 1], [wps[0].y, wps[1].y]);
+										curText = tSeg < 0.55 ? wps[0].text : wps[1].text;
+										curTone = tSeg < 0.55 ? wps[0].tone : wps[1].tone;
+									}
+								} else if (n === 3) {
+									if (rawActionProgress < 0.24) {
+										px = wps[0].x;
+										py = wps[0].y;
+										curText = wps[0].text;
+										curTone = wps[0].tone;
+									} else if (rawActionProgress < 0.44) {
+										const tSeg = interpolate(rawActionProgress, [0.24, 0.44], [0, 1], {
+											easing: Easing.bezier(0.22, 1, 0.36, 1),
+										});
+										px = interpolate(tSeg, [0, 1], [wps[0].x, wps[1].x]);
+										py = interpolate(tSeg, [0, 1], [wps[0].y, wps[1].y]);
+										curText = wps[0].text;
+										curTone = wps[0].tone;
+									} else if (rawActionProgress < 0.64) {
+										px = wps[1].x;
+										py = wps[1].y;
+										curText = wps[1].text;
+										curTone = wps[1].tone;
+									} else if (rawActionProgress < 0.84) {
+										const tSeg = interpolate(rawActionProgress, [0.64, 0.84], [0, 1], {
+											easing: Easing.bezier(0.22, 1, 0.36, 1),
+										});
+										px = interpolate(tSeg, [0, 1], [wps[1].x, wps[2].x]);
+										py = interpolate(tSeg, [0, 1], [wps[1].y, wps[2].y]);
+										curText = tSeg < 0.55 ? wps[1].text : wps[2].text;
+										curTone = tSeg < 0.55 ? wps[1].tone : wps[2].tone;
+									}
+								}
+
+								const rt = getTone(curTone);
+								const rOp = interpolate(rawActionProgress, [0, 0.08, 0.9, 0.98], [0, 1, 1, 0], {
+									extrapolateLeft: "clamp",
+									extrapolateRight: "clamp",
+								});
+								return (
+									<div
+										style={{
+											position: "absolute",
+											left: px,
+											top: py,
+											transform: "translate(-50%, -50%)",
+											padding: "2px 9px",
+											borderRadius: 999,
+											backgroundColor: IRIS.bg,
+											border: `2px solid ${rt.fg}`,
+											fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",
+											fontSize: 12,
+											fontWeight: 900,
+											color: rt.fg,
+											whiteSpace: "nowrap",
+											opacity: rOp,
+											zIndex: 14,
+										}}
+									>
+										{curText}
+									</div>
+								);
+							}
 							if (currentStep.flow.kind === "fly") {
 								const f = currentStep.flow;
 								const ft = getTone(f.tone);
