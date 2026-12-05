@@ -1558,7 +1558,7 @@ function buildTimeline(fps: number): {
 	for (const spec of RAW_STEPS) {
 		const pauseFrames = Math.round(spec.pauseSec * fps);
 		const actionFrames = Math.round(spec.actionSec * fps);
-		const holdFrames = Math.round((spec.holdSec ?? 1.5) * fps);
+		const holdFrames = Math.round((spec.holdSec ?? (spec.mode === "loser" ? 1.5 : 0)) * fps);
 		const startFrame = cursor;
 		const actionStartFrame = cursor + pauseFrames;
 		const actionEndFrame = actionStartFrame + actionFrames;
