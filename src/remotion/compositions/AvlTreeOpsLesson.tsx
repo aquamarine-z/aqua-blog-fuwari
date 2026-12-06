@@ -633,388 +633,484 @@ const RAW_STEPS: AvlStepSpec[] = [
 			rotNote: "四种插入旋转全部演练完毕！",
 		},
 		rotType: "LR",
-		sideTitle: "7 节点满二叉树已建成！",
+		sideTitle: "四种插入旋转已打通！",
 		sideLines: [
-			"• 当前是一棵 7 节点的标准满 AVL 树：[30: 15[10,20], 40[35,50]]",
-			"• 第四部分将按 10 → 15 → 20 → 40 → 35 → 30 → 50 逐个删至空树 ∅！",
-		],
-	},
-	// ================= 04 从满树删到空树全过程（10→15→20→40→35→30→50→∅） =================
-	{
-		id: "del-1-leaf10",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "第1/7删 · 删叶 10（仍平衡）",
-		pauseSec: 1.2,
-		actionSec: 1.4,
-		holdSec: 0.9,
-		tone: "iris",
-		headline: "从 7 节点满树开始删【1/7 删叶 10】：10 无孩子直接摘除，BF(15) 变为 -1 仍平衡！",
-		reason: "按 BST 删叶子直接断开；向上检查祖先 BF：15 从 0 变为 -1，30 从 0 变为 2-2=0，全部满足 |BF|≤1，无需旋转。",
-		formula: "删 10 后：[30(0): 15(-1)[.,20], 40(0)[35,50]]（余 6 节点，仍平衡）",
-		before: {
-			nodes: [
-				{ id: 30, bf: 0, x: 390, y: 66 },
-				{ id: 15, bf: 0, x: 225, y: 162 },
-				{ id: 40, bf: 0, x: 555, y: 162 },
-				{ id: 10, bf: 0, x: 145, y: 262, state: "del", tag: "①待删叶10" },
-				{ id: 20, bf: 0, x: 305, y: 262 },
-				{ id: 35, bf: 0, x: 480, y: 262 },
-				{ id: 50, bf: 0, x: 635, y: 262 },
-			],
-			edges: [[30, 15], [30, 40], [15, 10], [15, 20], [40, 35], [40, 50]],
-		},
-		after: {
-			nodes: [
-				{ id: 30, bf: 0, x: 390, y: 66, tag: "BF=0" },
-				{ id: 15, bf: -1, x: 225, y: 162, tag: "BF=-1 仍平衡" },
-				{ id: 40, bf: 0, x: 555, y: 162 },
-				{ id: 20, bf: 0, x: 305, y: 262 },
-				{ id: 35, bf: 0, x: 480, y: 262 },
-				{ id: 50, bf: 0, x: 635, y: 262 },
-			],
-			edges: [[30, 15], [30, 40], [15, 20], [40, 35], [40, 50]],
-		},
-		rotType: "DEL",
-		sideTitle: "删除节点三大分类",
-		sideLines: [
-			"• ① 删叶子：直接摘除并回溯更新 BF",
-			"• ② 删单孩子结点：唯一孩子直接上顶替代",
-			"• ③ 删双孩子结点：右最小后继（或左最大前驱）替身",
-		],
-	},
-	{
-		id: "del-2-single15",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "第2/7删 · 删单孩 15（20顶上）",
-		pauseSec: 1.1,
-		actionSec: 1.4,
-		holdSec: 0.9,
-		tone: "cyan",
-		headline: "【2/7 删单孩分支 15】：15 仅剩右孩 20，直接让独子 20 上顶取代 15！",
-		reason: "单子女结点删去后让唯一子树整棵上提一层：总根 30 左高由 2 降为 1，BF(30)=1-2=-1，仍满足平衡！",
-		formula: "删 15 后：[30(-1): 20(0), 40(0)[35,50]]（余 5 节点，仍平衡）",
-		before: {
-			nodes: [
-				{ id: 30, bf: 0, x: 390, y: 66 },
-				{ id: 15, bf: -1, x: 225, y: 162, state: "del", tag: "②待删单孩15" },
-				{ id: 40, bf: 0, x: 555, y: 162 },
-				{ id: 20, bf: 0, x: 305, y: 262, state: "pivot", tag: "独子20将顶上" },
-				{ id: 35, bf: 0, x: 480, y: 262 },
-				{ id: 50, bf: 0, x: 635, y: 262 },
-			],
-			edges: [[30, 15], [30, 40], [15, 20], [40, 35], [40, 50]],
-		},
-		after: {
-			nodes: [
-				{ id: 30, bf: -1, x: 390, y: 66, tag: "BF=-1 仍平衡" },
-				{ id: 20, bf: 0, x: 225, y: 162, state: "pivot", tag: "20已顶位" },
-				{ id: 40, bf: 0, x: 555, y: 162 },
-				{ id: 35, bf: 0, x: 480, y: 262 },
-				{ id: 50, bf: 0, x: 635, y: 262 },
-			],
-			edges: [[30, 20], [30, 40], [40, 35], [40, 50]],
-		},
-		rotType: "DEL",
-		sideTitle: "单孩子替代规律",
-		sideLines: [
-			"• 唯一子孩子一定严格大于（或小于）祖先，顺序零冲突",
-			"• 左子树只剩 20 一个节点，接下来删 20 就会让根 30 失衡！",
-		],
-	},
-	{
-		id: "del-3-leaf20",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "第3/7删 · 删叶 20 致根失衡",
-		pauseSec: 1.2,
-		actionSec: 1.4,
-		holdSec: 0.9,
-		tone: "rose",
-		headline: "【3/7 删叶 20】：根 30 失去左孩变为 BF=-2，高侧右孩 40 的 BF=0 → 触发 RR 左旋！",
-		reason: "删除法则：根 30 为 BF=-2（右侧高），右孩 40 为 BF=0（同号或为 0 用单旋），因此对根 30 做 RR 左单旋并把 35 过继！",
-		formula: "删 20 ⇒ BF(30) = 0 - 2 = -2，BF(40) = 0 ⇒ 触发 RR 左单旋 @30",
-		before: {
-			nodes: [
-				{ id: 30, bf: -1, x: 390, y: 66 },
-				{ id: 20, bf: 0, x: 225, y: 162, state: "del", tag: "③待删叶20" },
-				{ id: 40, bf: 0, x: 555, y: 162 },
-				{ id: 35, bf: 0, x: 480, y: 262 },
-				{ id: 50, bf: 0, x: 635, y: 262 },
-			],
-			edges: [[30, 20], [30, 40], [40, 35], [40, 50]],
-		},
-		after: {
-			nodes: [
-				{ id: 30, bf: -2, x: 390, y: 66, state: "unbalanced", tag: "根BF=-2(RR)" },
-				{ id: 40, bf: 0, x: 555, y: 162, state: "pivot", tag: "BF=0(单旋)" },
-				{ id: 35, bf: 0, x: 480, y: 262, state: "transfer", tag: "将过继30右" },
-				{ id: 50, bf: 0, x: 635, y: 262 },
-			],
-			edges: [[30, 40], [40, 35], [40, 50]],
-			minUnbalancedId: 30,
-		},
-		rotType: "RR",
-		sideTitle: "BF(hChild)=0 为何用单旋？",
-		sideLines: [
-			"• 因为 40 左右同高，单旋后 35 过继给 30，BF(40)=2-1=+1",
-			"• 单旋一次直接降高恢复，无需双旋！",
-		],
-	},
-	{
-		id: "del-3-rr30",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "RR 左单旋 @30 · 35 过继给 30",
-		pauseSec: 1.2,
-		actionSec: 2.3,
-		holdSec: 1.0,
-		tone: "mint",
-		isRotation: true,
-		rotSpec: { dir: "ccw", oldRoot: 30, newRoot: 40, transferId: 35 },
-		headline: "RR 左单旋 @30：40 逆时针登顶成总根，30 左下沉，35 顺势过继给 30 当右孩！",
-		reason: "因为 30 < 35 < 40，40 升根后原左孩 35 自然改挂 30 右侧，全树重归 [40(+1): 30(-1)[.,35], 50(0)]！",
-		formula: "RR 左旋 @30 完成 ⇒ [40(+1): 30(-1)[.,35], 50(0)]（余 4 节点，平衡）",
-		before: {
-			nodes: [
-				{ id: 30, bf: -2, x: 390, y: 66, state: "unbalanced", tag: "将左下沉" },
-				{ id: 40, bf: 0, x: 555, y: 162, state: "pivot", tag: "左旋登总根" },
-				{ id: 35, bf: 0, x: 480, y: 262, state: "transfer", tag: "将过继30右" },
-				{ id: 50, bf: 0, x: 635, y: 262 },
-			],
-			edges: [[30, 40], [40, 35], [40, 50]],
-			minUnbalancedId: 30,
-			rotNote: "RR 左旋 @30：40 ↑ 登根，35 → 过继 30 右",
-		},
-		after: {
-			nodes: [
-				{ id: 40, bf: 1, x: 390, y: 66, state: "pivot", tag: "新总根 BF=+1" },
-				{ id: 30, bf: -1, x: 225, y: 162 },
-				{ id: 50, bf: 0, x: 555, y: 162 },
-				{ id: 35, bf: 0, x: 305, y: 262, state: "transfer", tag: "35过继30右" },
-			],
-			edges: [[40, 30], [40, 50], [30, 35]],
-			rotNote: "局部复原，下面演示直接删除新总根 40！",
-		},
-		rotType: "RR",
-		sideTitle: "过继再强化",
-		sideLines: [
-			"• 35 原在 40 左、旋转前 >30",
-			"• 旋转后 40 左空出被 30 占去，35 正好接 30 右侧！",
-		],
-	},
-	{
-		id: "del-4-root40",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "第4/7删 · 删总根 40（触发 LR 双旋！）",
-		pauseSec: 1.3,
-		actionSec: 1.6,
-		holdSec: 0.9,
-		tone: "rose",
-		headline: "【4/7 删双子女总根 40】：右最小后继 50 替根 → 新根 50 变 BF=+2 且左孩 30 为 BF=-1（异号 LR）！",
-		reason: "双孩子总根 40 由右后继 50 顶替并删掉原 50，右侧变空令根 50 失衡为 +2，与左孩 30(-1) 异号 ⇒ 必须分两步做 LR 双旋！",
-		formula: "删总根 40 ⇒ 后继 50 替根 ⇒ BF(50)=+2 且 BF(30)=-1 ⇒ LR 双旋 @50",
-		before: {
-			nodes: [
-				{ id: 40, bf: 1, x: 390, y: 66, state: "del", tag: "④待删总根40" },
-				{ id: 30, bf: -1, x: 225, y: 162 },
-				{ id: 50, bf: 0, x: 555, y: 162, state: "pivot", tag: "后继50将替根" },
-				{ id: 35, bf: 0, x: 305, y: 262 },
-			],
-			edges: [[40, 30], [40, 50], [30, 35]],
-		},
-		after: {
-			nodes: [
-				{ id: 50, bf: 2, x: 390, y: 66, state: "unbalanced", tag: "新根BF=+2(LR)" },
-				{ id: 30, bf: -1, x: 225, y: 162, tag: "异号BF=-1(支点)" },
-				{ id: 35, bf: 0, x: 305, y: 262, state: "pivot", tag: "将两旋登根" },
-			],
-			edges: [[50, 30], [30, 35]],
-			minUnbalancedId: 50,
-		},
-		rotType: "LR",
-		sideTitle: "删根触发双旋经典考题！",
-		sideLines: [
-			"• 删根找到后继替身，只是完成了 BST 结构替换",
-			"• 替身后若发现左(+2)/左孩(-1)异号，必须做 LR 两步双旋！",
-		],
-	},
-	{
-		id: "del-4-lr1",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "根 LR 第1步 · 对 30 左旋捋直",
-		pauseSec: 1.1,
-		actionSec: 2.0,
-		holdSec: 0.8,
-		tone: "iris",
-		isRotation: true,
-		rotSpec: { dir: "ccw", oldRoot: 30, newRoot: 35 },
-		headline: "LR 第 1 步：对左孩 30 执行左单旋 → 35 升起替 30，折线 50→30→35 捋直成 50→35→30！",
-		reason: "先把异号折线逆时针左旋捋直，紧接着第 2 步对根 50 做顺时针右单旋让 35 登总根！",
-		formula: "第1步左旋 @30 ⇒ 形成 50→35→30（LL 直线型）",
-		before: {
-			nodes: [
-				{ id: 50, bf: 2, x: 390, y: 66, state: "unbalanced" },
-				{ id: 30, bf: -1, x: 225, y: 162, tag: "将左下沉" },
-				{ id: 35, bf: 0, x: 305, y: 262, state: "pivot", tag: "左旋上移" },
-			],
-			edges: [[50, 30], [30, 35]],
-			minUnbalancedId: 50,
-			rotNote: "阶段① 对 30 左旋：35 ↑ 捋直折线",
-		},
-		after: {
-			nodes: [
-				{ id: 50, bf: 2, x: 390, y: 66, state: "unbalanced", tag: "待第2步右旋" },
-				{ id: 35, bf: 1, x: 225, y: 162, state: "pivot", tag: "已捋直待登顶" },
-				{ id: 30, bf: 0, x: 145, y: 262 },
-			],
-			edges: [[50, 35], [35, 30]],
-			minUnbalancedId: 50,
-			rotNote: "已成 50→35→30 直线！",
-		},
-		rotType: "LR",
-		sideTitle: "两步双旋清晰可见",
-		sideLines: [
-			"• 第 1 步：30—35 逆时针左旋上移",
-			"• 第 2 步：对总根 50 顺时针右旋！",
-		],
-	},
-	{
-		id: "del-4-lr2",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "根 LR 第2步 · 35 顺时针登顶总根",
-		pauseSec: 1.1,
-		actionSec: 2.0,
-		holdSec: 0.9,
-		tone: "mint",
-		isRotation: true,
-		rotSpec: { dir: "cw", oldRoot: 50, newRoot: 35 },
-		headline: "LR 第 2 步：对根 50 执行 LL 右单旋 → 中值 35 登顶总根，30 与 50 居左右（BF 全归 0）！",
-		reason: "35 顺时针上提登根，50 顺势右下沉成 35 右孩，三节点完美缩回平衡二层满树 [35(0): 30, 50]！",
-		formula: "第2步右旋 @50 完成 ⇒ [35(0): 30(0), 50(0)]（余 3 节点，完美对称）",
-		before: {
-			nodes: [
-				{ id: 50, bf: 2, x: 390, y: 66, state: "unbalanced", tag: "将右下沉" },
-				{ id: 35, bf: 1, x: 225, y: 162, state: "pivot", tag: "右旋登总根" },
-				{ id: 30, bf: 0, x: 145, y: 262 },
-			],
-			edges: [[50, 35], [35, 30]],
-			minUnbalancedId: 50,
-			rotNote: "阶段② 对 50 右旋：35 ↑ 登顶总根",
-		},
-		after: {
-			nodes: [
-				{ id: 35, bf: 0, x: 390, y: 66, state: "pivot", tag: "35登顶 BF=0" },
-				{ id: 30, bf: 0, x: 225, y: 162 },
-				{ id: 50, bf: 0, x: 555, y: 162 },
-			],
-			edges: [[35, 30], [35, 50]],
-			rotNote: "LR 双旋完毕！继续删最后 3 个节点直至空树",
-		},
-		rotType: "LR",
-		sideTitle: "收尾：最后 3 节点删空路径",
-		sideLines: [
-			"• 第 5/7 删：再删总根 35（后继 50 替根）",
-			"• 第 6/7 删：删叶子 30 → 仅剩根 50",
-			"• 第 7/7 删：删单根 50 → 空树 ∅！",
-		],
-	},
-	{
-		id: "del-5-root35",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "第5/7删 · 删总根 35（后继 50 替根）",
-		pauseSec: 1.0,
-		actionSec: 1.4,
-		holdSec: 0.8,
-		tone: "cyan",
-		headline: "【5/7 删总根 35】：右孩后继 50 顶替总根 35，左孩 30 保持不变，BF(50)=+1 仍平衡！",
-		reason: "由于仅剩左右两叶 30、50，删去双子女根 35 后，50 直接提根替代，满足 |BF(50)|=1 ≤ 1，无需旋转。",
-		formula: "删 35 ⇒ [50(+1): 30(0), .]（余 2 节点，仍平衡）",
-		before: {
-			nodes: [
-				{ id: 35, bf: 0, x: 390, y: 66, state: "del", tag: "⑤待删总根35" },
-				{ id: 30, bf: 0, x: 225, y: 162 },
-				{ id: 50, bf: 0, x: 555, y: 162, state: "pivot", tag: "后继50将替根" },
-			],
-			edges: [[35, 30], [35, 50]],
-		},
-		after: {
-			nodes: [
-				{ id: 50, bf: 1, x: 390, y: 66, tag: "50替根 BF=+1" },
-				{ id: 30, bf: 0, x: 225, y: 162 },
-			],
-			edges: [[50, 30]],
-		},
-		rotType: "DEL",
-		sideTitle: "只剩最后 2 节点",
-		sideLines: [
-			"• 50 只有左子 30，再删 30 即退化为单节点树",
-		],
-	},
-	{
-		id: "del-6-leaf30",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "第6/7删 · 删叶 30（仅剩单根 50）",
-		pauseSec: 0.9,
-		actionSec: 1.2,
-		holdSec: 0.7,
-		tone: "iris",
-		headline: "【6/7 删叶 30】：摘除最后一片左叶 30，全树仅剩单独根节点 50(BF=0)！",
-		reason: "叶结点 30 直接删去，50 变为唯一结点，高度 h=1、BF(50)=0。",
-		formula: "删 30 ⇒ [50(0)]（余 1 节点：N(1) = 1）",
-		before: {
-			nodes: [
-				{ id: 50, bf: 1, x: 390, y: 66 },
-				{ id: 30, bf: 0, x: 225, y: 162, state: "del", tag: "⑥待删叶30" },
-			],
-			edges: [[50, 30]],
-		},
-		after: {
-			nodes: [{ id: 50, bf: 0, x: 390, y: 150, state: "pivot", tag: "仅剩单根 50" }],
-			edges: [],
-		},
-		rotType: "DEL",
-		sideTitle: "还差最后一步清零！",
-		sideLines: [
-			"• 删掉仅剩的根节点 50 后，树高 h 降为 0，变回空树 ∅！",
-		],
-	},
-	{
-		id: "del-7-empty",
-		phase: "delete",
-		chapterTitle: "04 从满树删到空树",
-		badge: "第7/7删 · 删单根 50 → 空树 ∅ & N(h)公式",
-		pauseSec: 1.0,
-		actionSec: 1.4,
-		holdSec: 1.6,
-		tone: "mint",
-		headline: "【7/7 删最后单根 50】：无子结点直接置空 → 7 节点满 AVL 树全部删空为 ∅！",
-		reason: "单根 50 左右均空直接置 null 返回，从 7 节点满树一路经删叶、删单孩、删根+RR/LR 旋转，圆满删至空树 ∅！",
-		formula: "删 50 ⇒ ∅ 空树（高度 h=0, N(0)=0）；全篇插入/旋转/删空逻辑闭环完毕！",
-		before: {
-			nodes: [{ id: 50, bf: 0, x: 390, y: 150, state: "del", tag: "⑦待删最后根50" }],
-			edges: [],
-		},
-		after: {
-			nodes: [],
-			edges: [],
-			rotNote: "∅ 空树：已从 7 节点满树全部删空！",
-		},
-		rotType: "DEL",
-		sideTitle: "AVL 高频计算公式：最少节点递推",
-		sideLines: [
-			"• N(0)=0, N(1)=1, N(2)=2, N(3)=4, N(4)=7, N(5)=12, N(6)=20",
-			"• 通项：N(h) = N(h-1) + N(h-2) + 1（高度为 h 的最小平衡树）",
-			"• 例题：含 20 个结点的 AVL 最大高度 = 6（因 N(6)=20 恰好成立，N(7)=33）",
+			"• 以上已完成 LL / RR / RL(+35过继) / LR 全部插入场景",
+			"• 第四部分切换 4 层 15 节点满 AVL 树：从满树逐个删至空树 ∅，涵盖全部 LL/RR/LR/RL 删除旋转与子树过继！",
 		],
 	},
 ];
+
+// ================= 04 从 15 节点 4 层满树删到空树全过程（涵盖 RR / LL / RL / LR + 过继 + 删总根） =================
+interface SimNode {
+	k: number;
+	l: SimNode | null;
+	r: SimNode | null;
+}
+
+function avlHeight(n: SimNode | null): number {
+	return n ? Math.max(avlHeight(n.l), avlHeight(n.r)) + 1 : 0;
+}
+
+function avlBf(n: SimNode | null): number {
+	return n ? avlHeight(n.l) - avlHeight(n.r) : 0;
+}
+
+function avlRotR(y: SimNode): SimNode {
+	const x = y.l!;
+	y.l = x.r;
+	x.r = y;
+	return x;
+}
+
+function avlRotL(x: SimNode): SimNode {
+	const y = x.r!;
+	x.r = y.l;
+	y.l = x;
+	return y;
+}
+
+function bstIns(n: SimNode | null, k: number): SimNode {
+	if (!n) return { k, l: null, r: null };
+	if (k < n.k) n.l = bstIns(n.l, k);
+	else n.r = bstIns(n.r, k);
+	return n;
+}
+
+function bstMin(n: SimNode): SimNode {
+	let cur = n;
+	while (cur.l) cur = cur.l;
+	return cur;
+}
+
+function findNodeByKey(n: SimNode | null, k: number): SimNode | null {
+	if (!n) return null;
+	if (n.k === k) return n;
+	return k < n.k ? findNodeByKey(n.l, k) : findNodeByKey(n.r, k);
+}
+
+function delBstOnly(n: SimNode | null, k: number): SimNode | null {
+	if (!n) return null;
+	if (k < n.k) n.l = delBstOnly(n.l, k);
+	else if (k > n.k) n.r = delBstOnly(n.r, k);
+	else {
+		if (!n.l || !n.r) return n.l || n.r;
+		const s = bstMin(n.r);
+		n.k = s.k;
+		n.r = delBstOnly(n.r, s.k);
+	}
+	return n;
+}
+
+function findDeepestUnbalanced(n: SimNode | null): SimNode | null {
+	if (!n) return null;
+	const left = findDeepestUnbalanced(n.l);
+	if (left) return left;
+	const right = findDeepestUnbalanced(n.r);
+	if (right) return right;
+	return Math.abs(avlBf(n)) >= 2 ? n : null;
+}
+
+function applyAtKey(n: SimNode | null, key: number, fn: (t: SimNode) => SimNode): SimNode | null {
+	if (!n) return null;
+	if (n.k === key) return fn(n);
+	n.l = applyAtKey(n.l, key, fn);
+	n.r = applyAtKey(n.r, key, fn);
+	return n;
+}
+
+function countNodes(n: SimNode | null): number {
+	return n ? 1 + countNodes(n.l) + countNodes(n.r) : 0;
+}
+
+function snapshotTree(
+	root: SimNode | null,
+	overrides: Record<number, { state?: AvlNode["state"]; tag?: string }> = {},
+	minUnbalancedId?: number,
+	rotNote?: string,
+): TreeSnap {
+	const nodes: AvlNode[] = [];
+	const edges: Array<[number, number]> = [];
+	const ys = [52, 134, 224, 322];
+	const walk = (cur: SimNode | null, depth: number, x: number, span: number) => {
+		if (!cur) return;
+		const ov = overrides[cur.k];
+		nodes.push({
+			id: cur.k,
+			bf: avlBf(cur),
+			x: Math.round(x),
+			y: ys[Math.min(depth, ys.length - 1)],
+			...(ov?.state ? { state: ov.state } : {}),
+			...(ov?.tag ? { tag: ov.tag } : {}),
+		});
+		if (cur.l) {
+			edges.push([cur.k, cur.l.k]);
+			walk(cur.l, depth + 1, x - span, span / 2);
+		}
+		if (cur.r) {
+			edges.push([cur.k, cur.r.k]);
+			walk(cur.r, depth + 1, x + span, span / 2);
+		}
+	};
+	walk(root, 0, 391, 195);
+	return { nodes, edges, ...(minUnbalancedId !== undefined ? { minUnbalancedId } : {}), ...(rotNote ? { rotNote } : {}) };
+}
+
+function buildFullDeletionSteps(): AvlStepSpec[] {
+	const steps: AvlStepSpec[] = [];
+	let root: SimNode | null = null;
+	for (const k of [40, 20, 60, 10, 30, 50, 70, 5, 15, 25, 35, 45, 55, 65, 75]) {
+		root = bstIns(root, k);
+	}
+	const delOrder = [5, 10, 15, 75, 65, 70, 40, 50, 45, 20, 25, 60, 30, 55, 35];
+
+	delOrder.forEach((delKey, idx) => {
+		const stepNum = idx + 1;
+		const wasRoot = root?.k === delKey;
+		const target = findNodeByKey(root, delKey)!;
+		const childCount = (target.l ? 1 : 0) + (target.r ? 1 : 0);
+		const succKey = childCount === 2 ? bstMin(target.r!).k : undefined;
+		const singleChildKey = childCount === 1 ? (target.l || target.r)!.k : undefined;
+
+		const beforeOv: Record<number, { state?: AvlNode["state"]; tag?: string }> = {
+			[delKey]: { state: "del", tag: `${stepNum}/15 删${wasRoot ? "根" : childCount === 0 ? "叶" : "枝"}${delKey}` },
+		};
+		if (succKey !== undefined) {
+			beforeOv[succKey] = { state: "pivot", tag: `后继${succKey}替根` };
+		} else if (singleChildKey !== undefined) {
+			beforeOv[singleChildKey] = { state: "pivot", tag: `独子${singleChildKey}顶上` };
+		}
+		const beforeSnap = snapshotTree(root, beforeOv);
+
+		root = delBstOnly(root, delKey);
+		const rem = countNodes(root);
+		const unbal = findDeepestUnbalanced(root);
+
+		const midOv: Record<number, { state?: AvlNode["state"]; tag?: string }> = {};
+		if (succKey !== undefined && rem > 0) {
+			midOv[succKey] = { state: unbal?.k === succKey ? "unbalanced" : "pivot", tag: `${succKey}已替位` };
+		}
+		if (unbal) {
+			midOv[unbal.k] = { state: "unbalanced", tag: `BF=${avlBf(unbal) > 0 ? `+${avlBf(unbal)}` : avlBf(unbal)} 失衡` };
+		} else if (rem === 1 && root) {
+			midOv[root.k] = { state: "pivot", tag: `仅剩单根 ${root.k}` };
+		}
+		const afterDelSnap = snapshotTree(
+			root,
+			midOv,
+			unbal?.k,
+			rem === 0 ? "∅ 空树：15 节点 4 层满树已全部删空！" : undefined,
+		);
+
+		const isLastEmpty = rem === 0;
+		const descKind =
+			childCount === 0
+				? `直接摘除叶子 ${delKey}`
+				: childCount === 1
+					? `单孩节点 ${delKey} 由独子 ${singleChildKey} 顶替`
+					: `双子女${wasRoot ? "总根" : "分支"} ${delKey} 由后继 ${succKey} 替位`;
+
+		steps.push({
+			id: `del-${stepNum}-${delKey}`,
+			phase: "delete",
+			chapterTitle: "04 满树删到空树",
+			badge: isLastEmpty
+				? `15/15 删单根 ${delKey} → 空树 ∅`
+				: `${stepNum}/15 删${wasRoot ? "总根" : ""} ${delKey}${unbal ? ` · 触发失衡@${unbal.k}` : `（余${rem}）`}`,
+			pauseSec: stepNum === 1 ? 1.1 : unbal || childCount === 2 ? 0.9 : 0.65,
+			actionSec: unbal ? 1.2 : 0.95,
+			holdSec: isLastEmpty ? 1.5 : unbal ? 0.55 : 0.38,
+			tone: unbal ? "rose" : isLastEmpty ? "mint" : childCount === 2 ? "cyan" : "iris",
+			headline: isLastEmpty
+				? `【15/15 删最后单根 ${delKey}】：置空结束，15 节点 4 层满 AVL 树全流程删至 ∅！`
+				: stepNum === 1
+					? `第 4 节从 15 节点满树删到空树【1/15 删叶 ${delKey}】：直接摘除，余 ${rem} 节点仍平衡！`
+					: unbal
+						? `【${stepNum}/15】${descKind} → 节点 ${unbal.k} 失衡（BF=${avlBf(unbal) > 0 ? `+${avlBf(unbal)}` : avlBf(unbal)}），锁定最小不平衡子树！`
+						: `【${stepNum}/15】${descKind}，沿路径回溯更新 BF，全树仍保持平衡（余 ${rem} 节点）！`,
+			reason: unbal
+				? `按 AVL 删除规律检查 ${unbal.k} 较高侧孩子符号：同号/为0做单旋，异号做两步双旋；若有中间子树则顺带过继！`
+				: isLastEmpty
+					? "从 15 节点满二叉树出发，依次历经删叶、删单孩、删根替身以及 RR / LL / RL / LR 全部 4 种旋转，最终清零为空树 ∅。"
+					: "局部子树高度或双侧高度差仍满足 |BF|≤1，无需旋转，继续删除下一节点。",
+			formula: isLastEmpty
+				? "删 35 ⇒ ∅ 空树（N(0)=0）；15 节点删空与 LL/RR/LR/RL 全流程闭环完毕！"
+				: unbal
+					? `锁定 @${unbal.k}（BF=${avlBf(unbal) > 0 ? `+${avlBf(unbal)}` : avlBf(unbal)}）准备旋转再平衡`
+					: `删除 ${delKey} 后全树均满足 |BF|≤1（当前节点数 = ${rem}）`,
+			before: beforeSnap,
+			after: afterDelSnap,
+			rotType: "DEL",
+			sideTitle: isLastEmpty ? "AVL 高频计算公式：最少节点递推" : "删除三大分类 & 回溯法则",
+			sideLines: isLastEmpty
+				? [
+						"• N(0)=0, N(1)=1, N(2)=2, N(3)=4, N(4)=7, N(5)=12, N(6)=20",
+						"• 通项：N(h) = N(h-1) + N(h-2) + 1（高度 h 的最小平衡树）",
+						"• 本节从 15 节点满树演示了 RR、LL、RL、LR 全 4 种删除旋转！",
+					]
+				: [
+						"• ① 删叶：直删 ② 删单孩：独子上顶 ③ 删双孩：后继/前驱替身",
+						"• 较高侧孩子 BF 与失衡根同号或为 0 → 单旋；异号 → 双旋",
+					],
+		});
+
+		let curUnbal = unbal;
+		while (curUnbal) {
+			const b = avlBf(curUnbal);
+			const uk = curUnbal.k;
+			if (b > 1 && avlBf(curUnbal.l) >= 0) {
+				const nk = curUnbal.l!.k;
+				const tr = curUnbal.l!.r?.k;
+				const rBefore = snapshotTree(
+					root,
+					{
+						[uk]: { state: "unbalanced", tag: "将右下沉" },
+						[nk]: { state: "pivot", tag: "右旋上顶" },
+						...(tr !== undefined ? { [tr]: { state: "transfer", tag: `将过继${uk}左` } } : {}),
+					},
+					uk,
+					`LL 右单旋 @${uk}：${nk} ↑ 上顶${tr !== undefined ? `，${tr} → 过继 ${uk} 左` : ""}`,
+				);
+				root = applyAtKey(root, uk, avlRotR);
+				const rAfter = snapshotTree(
+					root,
+					{
+						[nk]: { state: "pivot", tag: `新根${nk}` },
+						...(tr !== undefined ? { [tr]: { state: "transfer", tag: `过继${uk}左` } } : {}),
+					},
+					undefined,
+					`LL 右旋完成${tr !== undefined ? `（${tr}已挂${uk}左）` : ""}！`,
+				);
+				steps.push({
+					id: `del-${stepNum}-ll-${uk}`,
+					phase: "delete",
+					chapterTitle: "04 满树删到空树",
+					badge: `LL 右单旋 @${uk}${tr !== undefined ? ` · ${tr}过继` : ""}`,
+					pauseSec: 0.9,
+					actionSec: 2.0,
+					holdSec: 0.65,
+					tone: "cyan",
+					isRotation: true,
+					rotSpec: { dir: "cw", oldRoot: uk, newRoot: nk, ...(tr !== undefined ? { transferId: tr } : {}) },
+					headline: `删除后 LL 右单旋 @${uk}：左孩 ${nk} 顺时针上顶，${uk} 右下沉${tr !== undefined ? `，${tr} 过继给 ${uk} 左` : ""}！`,
+					reason: `BF(${uk})=+2 且左孩 ${nk} 的 BF≥0（同号单旋），因此顺时针右旋使 ${uk} 局部复原。`,
+					formula: `LL 右旋 @${uk} ⇒ ${nk} 登位，全局重新平衡！`,
+					before: rBefore,
+					after: rAfter,
+					rotType: "LL",
+					sideTitle: "LL 单旋 + 子树过继",
+					sideLines: [
+						`• ${nk} 上提取代 ${uk}，原 ${uk} 下沉为 ${nk} 右孩`,
+						tr !== undefined ? `• 因 ${nk} < ${tr} < ${uk}，${tr} 顺势过继到 ${uk} 左侧空位` : "• 沿指针回溯检查祖先 BF",
+					],
+				});
+			} else if (b < -1 && avlBf(curUnbal.r) <= 0) {
+				const nk = curUnbal.r!.k;
+				const tr = curUnbal.r!.l?.k;
+				const rBefore = snapshotTree(
+					root,
+					{
+						[uk]: { state: "unbalanced", tag: "将左下沉" },
+						[nk]: { state: "pivot", tag: "左旋上顶" },
+						...(tr !== undefined ? { [tr]: { state: "transfer", tag: `将过继${uk}右` } } : {}),
+					},
+					uk,
+					`RR 左单旋 @${uk}：${nk} ↑ 上顶${tr !== undefined ? `，${tr} → 过继 ${uk} 右` : ""}`,
+				);
+				root = applyAtKey(root, uk, avlRotL);
+				const rAfter = snapshotTree(
+					root,
+					{
+						[nk]: { state: "pivot", tag: `新根${nk}` },
+						...(tr !== undefined ? { [tr]: { state: "transfer", tag: `过继${uk}右` } } : {}),
+					},
+					undefined,
+					`RR 左旋完成${tr !== undefined ? `（${tr}已挂${uk}右）` : ""}！`,
+				);
+				steps.push({
+					id: `del-${stepNum}-rr-${uk}`,
+					phase: "delete",
+					chapterTitle: "04 满树删到空树",
+					badge: `RR 左单旋 @${uk}${tr !== undefined ? ` · ${tr}过继` : ""}`,
+					pauseSec: 0.9,
+					actionSec: 2.0,
+					holdSec: 0.65,
+					tone: "mint",
+					isRotation: true,
+					rotSpec: { dir: "ccw", oldRoot: uk, newRoot: nk, ...(tr !== undefined ? { transferId: tr } : {}) },
+					headline: `删除后 RR 左单旋 @${uk}：右孩 ${nk} 逆时针上顶，${uk} 左下沉${tr !== undefined ? `，${tr} 过继给 ${uk} 右` : ""}！`,
+					reason: `BF(${uk})=-2 且右孩 ${nk} 的 BF≤0（同号/为0单旋），因此逆时针左旋使局部重归平衡。`,
+					formula: `RR 左旋 @${uk} ⇒ ${nk} 登位，${tr !== undefined ? `${tr} 改挂 ${uk} 右侧` : "局部复原"}！`,
+					before: rBefore,
+					after: rAfter,
+					rotType: "RR",
+					sideTitle: "RR 单旋 + 子树过继",
+					sideLines: [
+						`• ${nk} 上提取代 ${uk}，原 ${uk} 下沉为 ${nk} 左孩`,
+						tr !== undefined ? `• 因 ${uk} < ${tr} < ${nk}，${tr} 顺势过继到 ${uk} 右侧空位` : "• 沿指针回溯检查祖先 BF",
+					],
+				});
+			} else if (b > 1 && avlBf(curUnbal.l) < 0) {
+				const lk = curUnbal.l!.k;
+				const mk = curUnbal.l!.r!.k;
+				const tr1 = curUnbal.l!.r!.l?.k;
+				const b1 = snapshotTree(
+					root,
+					{
+						[uk]: { state: "unbalanced", tag: `BF=+2(LR)` },
+						[lk]: { tag: "第1步左旋" },
+						[mk]: { state: "pivot", tag: "左孙将两旋登顶" },
+					},
+					uk,
+					`LR 阶段① 对 ${lk} 左旋：${mk} ↑ 捋直折线`,
+				);
+				root = applyAtKey(root, uk, (node) => {
+					node.l = avlRotL(node.l!);
+					return node;
+				});
+				const mNode = findNodeByKey(root, mk);
+				const tr2 = mNode?.r?.k !== uk ? mNode?.r?.k : undefined;
+				const a1 = snapshotTree(
+					root,
+					{
+						[uk]: { state: "unbalanced", tag: "待第2步右旋" },
+						[mk]: { state: "pivot", tag: "已捋直待登顶" },
+					},
+					uk,
+					`第 1 步完成：${uk}→${mk}→${lk} 成 LL 直线！`,
+				);
+				steps.push({
+					id: `del-${stepNum}-lr1-${uk}`,
+					phase: "delete",
+					chapterTitle: "04 满树删到空树",
+					badge: `删除 LR 第1步 · @${lk} 左旋`,
+					pauseSec: 0.85,
+					actionSec: 1.85,
+					holdSec: 0.55,
+					tone: "iris",
+					isRotation: true,
+					rotSpec: { dir: "ccw", oldRoot: lk, newRoot: mk, ...(tr1 !== undefined ? { transferId: tr1 } : {}) },
+					headline: `删除后 LR 第 1 步：${uk}(+2) 与 ${lk}(-1) 异号 → 先对 ${lk} 左旋让 ${mk} 上提捋直！`,
+					reason: `把 L→R 折线先捋直为 L→L 直线，紧接着第 2 步对 ${uk} 右单旋即可彻底调平。`,
+					formula: `LR 第1步左旋 @${lk} ⇒ ${uk}→${mk}→${lk} 捋直`,
+					before: b1,
+					after: a1,
+					rotType: "LR",
+					sideTitle: "异号双旋先捋直",
+					sideLines: ["• 第 1 步：左孩逆时针左旋上提中值", "• 第 2 步：对失衡祖先顺时针右旋登顶"],
+				});
+				root = applyAtKey(root, uk, avlRotR);
+				const a2 = snapshotTree(
+					root,
+					{ [mk]: { state: "pivot", tag: `${mk}登顶平衡` } },
+					undefined,
+					`LR 双旋全部完成：${mk} 登顶！`,
+				);
+				steps.push({
+					id: `del-${stepNum}-lr2-${uk}`,
+					phase: "delete",
+					chapterTitle: "04 满树删到空树",
+					badge: `删除 LR 第2步 · @${uk} 右旋`,
+					pauseSec: 0.8,
+					actionSec: 1.85,
+					holdSec: 0.65,
+					tone: "mint",
+					isRotation: true,
+					rotSpec: { dir: "cw", oldRoot: uk, newRoot: mk, ...(tr2 !== undefined ? { transferId: tr2 } : {}) },
+					headline: `删除后 LR 第 2 步：对 ${uk} 右单旋 → ${mk} 登顶，${lk} 与 ${uk} 分居左右，全部恢复平衡！`,
+					reason: `${mk} 顺时针升位，原失衡根 ${uk} 右下沉，局部子树的 BF 全部归零恢复平衡！`,
+					formula: `LR 第2步右旋 @${uk} 完成 ⇒ ${mk} 登顶！`,
+					before: a1,
+					after: a2,
+					rotType: "LR",
+					sideTitle: "LR 双旋已完成",
+					sideLines: [`• 中值 ${mk} 升位，左右分布完美对称`],
+				});
+			} else if (b < -1 && avlBf(curUnbal.r) > 0) {
+				const rk = curUnbal.r!.k;
+				const mk = curUnbal.r!.l!.k;
+				const tr1 = curUnbal.r!.l!.r?.k;
+				const b1 = snapshotTree(
+					root,
+					{
+						[uk]: { state: "unbalanced", tag: "BF=-2(RL)" },
+						[rk]: { tag: "第1步右旋" },
+						[mk]: { state: "pivot", tag: "右孙将两旋登顶" },
+					},
+					uk,
+					`RL 阶段① 对 ${rk} 右旋：${mk} ↑ 捋直折线`,
+				);
+				root = applyAtKey(root, uk, (node) => {
+					node.r = avlRotR(node.r!);
+					return node;
+				});
+				const mNode = findNodeByKey(root, mk);
+				const tr2 = mNode?.l?.k !== uk ? mNode?.l?.k : undefined;
+				const a1 = snapshotTree(
+					root,
+					{
+						[uk]: { state: "unbalanced", tag: "待第2步左旋" },
+						[mk]: { state: "pivot", tag: "已捋直待登顶" },
+					},
+					uk,
+					`第 1 步完成：${uk}→${mk}→${rk} 成 RR 直线！`,
+				);
+				steps.push({
+					id: `del-${stepNum}-rl1-${uk}`,
+					phase: "delete",
+					chapterTitle: "04 满树删到空树",
+					badge: `删除 RL 第1步 · @${rk} 右旋`,
+					pauseSec: 0.85,
+					actionSec: 1.85,
+					holdSec: 0.55,
+					tone: "amber",
+					isRotation: true,
+					rotSpec: { dir: "cw", oldRoot: rk, newRoot: mk, ...(tr1 !== undefined ? { transferId: tr1 } : {}) },
+					headline: `删除后 RL 第 1 步：${uk}(-2) 与 ${rk}(+1) 异号 → 先对 ${rk} 右旋让 ${mk} 上提捋直！`,
+					reason: `因 ${uk} 与右孩 ${rk} 异号构成 R→L 折线，第 1 步先对 ${rk} 顺时针右旋成 ${uk}→${mk}→${rk} 直线。`,
+					formula: `RL 第1步右旋 @${rk} ⇒ 转化为 RR 直线型`,
+					before: b1,
+					after: a1,
+					rotType: "RL",
+					sideTitle: "删除 RL 两步双旋",
+					sideLines: ["• 第 1 步：右孩顺时针右旋捋直折线", "• 第 2 步：对失衡祖先逆时针左旋登顶"],
+				});
+				root = applyAtKey(root, uk, avlRotL);
+				const a2 = snapshotTree(
+					root,
+					{ [mk]: { state: "pivot", tag: `${mk}登顶平衡` } },
+					undefined,
+					`RL 双旋全部完成：${mk} 登顶！`,
+				);
+				steps.push({
+					id: `del-${stepNum}-rl2-${uk}`,
+					phase: "delete",
+					chapterTitle: "04 满树删到空树",
+					badge: `删除 RL 第2步 · @${uk} 左旋`,
+					pauseSec: 0.8,
+					actionSec: 1.85,
+					holdSec: 0.65,
+					tone: "mint",
+					isRotation: true,
+					rotSpec: { dir: "ccw", oldRoot: uk, newRoot: mk, ...(tr2 !== undefined ? { transferId: tr2 } : {}) },
+					headline: `删除后 RL 第 2 步：对 ${uk} 左单旋 → ${mk} 登顶，${uk} 与 ${rk} 分居左右，全部恢复平衡！`,
+					reason: `${mk} 逆时针升位接管局部子树，原 ${uk} 左下沉，局部重新恢复 AVL 平衡。`,
+					formula: `RL 第2步左旋 @${uk} 完成 ⇒ ${mk} 登顶！`,
+					before: a1,
+					after: a2,
+					rotType: "RL",
+					sideTitle: "RL 双旋已完成",
+					sideLines: [`• 中值 ${mk} 升位，左 ${uk} 右 ${rk} 恢复平衡`],
+				});
+			}
+			curUnbal = findDeepestUnbalanced(root);
+		}
+	});
+
+	return steps;
+}
+
+const ALL_STEPS: AvlStepSpec[] = [...RAW_STEPS, ...buildFullDeletionSteps()];
 
 interface BuiltStep extends AvlStepSpec {
 	startFrame: number;
@@ -1033,7 +1129,7 @@ export function buildTimeline(fps: number): {
 	let cursor = 0;
 	let lastPhase = "";
 
-	for (const raw of RAW_STEPS) {
+	for (const raw of ALL_STEPS) {
 		if (raw.phase !== lastPhase) {
 			chapters.push({ label: raw.chapterTitle, frame: cursor });
 			lastPhase = raw.phase;
@@ -1416,7 +1512,7 @@ export default function AvlTreeOpsLesson({
 							{lessonTitle}
 						</div>
 						<div style={{ fontSize: 12.5, color: IRIS.textDim, marginTop: 1 }}>
-							408 数据结构 · 第七章 查找 · 定义/BF → 逐次插入 LL/RR/RL/LR → 从 7 节点满树删至空树 ∅
+							408 数据结构 · 第七章 查找 · 定义/BF → 逐次插入 LL/RR/RL/LR → 从 15 节点 4 层满树删至空树 ∅
 						</div>
 					</div>
 				</div>
@@ -1637,6 +1733,11 @@ export default function AvlTreeOpsLesson({
 
 							const bfColor = Math.abs(node.bf) >= 2 ? IRIS.rose : Math.abs(node.bf) === 1 ? IRIS.amber : IRIS.mint;
 
+							const isCompact = step.before.nodes.length > 7 || step.after.nodes.length > 7;
+							const nodeDia = isCompact ? 38 : 44;
+							const bfOffX = isCompact ? 23 : 28;
+							const bfOffY = isCompact ? -16 : -18;
+							const tagOffY = isCompact ? 26 : 30;
 							return (
 								<React.Fragment key={node.id}>
 									<div
@@ -1646,8 +1747,8 @@ export default function AvlTreeOpsLesson({
 											top: node.y,
 											transform: `translate(-50%, -50%) scale(${isUnbal || isPivot ? interpolate(stepSpring, [0, 1], [1, 1.05]) : 1})`,
 											opacity: node.opacity,
-											width: 44,
-											height: 44,
+											width: nodeDia,
+											height: nodeDia,
 											borderRadius: 999,
 											border: `2px solid ${border}`,
 											backgroundColor: bg,
@@ -1655,7 +1756,7 @@ export default function AvlTreeOpsLesson({
 											alignItems: "center",
 											justifyContent: "center",
 											fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",
-											fontSize: 16,
+											fontSize: isCompact ? 14 : 16,
 											fontWeight: 900,
 											color: fg,
 											boxShadow: isPivot || isUnbal ? "0 3px 10px rgba(0,0,0,0.08)" : "0 1px 4px rgba(0,0,0,0.04)",
@@ -1668,8 +1769,8 @@ export default function AvlTreeOpsLesson({
 									<div
 										style={{
 											position: "absolute",
-											left: node.x + 28,
-											top: node.y - 18,
+											left: node.x + bfOffX,
+											top: node.y + bfOffY,
 											transform: "translate(-50%, -50%)",
 											opacity: node.opacity,
 											padding: "0px 6px",
@@ -1691,14 +1792,14 @@ export default function AvlTreeOpsLesson({
 											style={{
 												position: "absolute",
 												left: node.x,
-												top: node.y + 30,
+												top: node.y + tagOffY,
 												transform: "translate(-50%, -50%)",
 												opacity: node.opacity,
 												padding: "1px 7px",
 												borderRadius: 999,
 												backgroundColor: "#FFFFFF",
 												border: `1px solid ${border}`,
-												fontSize: 10,
+												fontSize: isCompact ? 9.5 : 10,
 												fontWeight: 800,
 												color: fg,
 												whiteSpace: "nowrap",
@@ -1791,7 +1892,7 @@ export default function AvlTreeOpsLesson({
 								</span>
 								<div style={{ fontSize: 14, fontWeight: 900, color: IRIS.text }}>空 AVL 树（节点数 = 0）</div>
 								<div style={{ fontSize: 12, color: IRIS.textMuted }}>
-									已从 7 节点满二叉树经删叶、删单孩、删根+RR/LR 全部删空
+									已从 15 节点 4 层满二叉树经 RR / LL / RL / LR 全 4 种旋转删空
 								</div>
 							</div>
 						)}
