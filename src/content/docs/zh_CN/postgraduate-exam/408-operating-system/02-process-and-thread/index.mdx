@@ -1,0 +1,27 @@
+---
+title: "第二章：进程与线程"
+sidebar_position: 2
+published: 2026-12-07
+description: "408 考研操作系统第二章：死锁概念、银行家算法四表与安全性检查、资源分配图与死锁定理图化简全流程"
+tags: ["操作系统", "408考研"]
+draft: false
+---
+
+import RemotionVideo from "../../../../../../components/RemotionVideo.astro";
+
+## 01. 死锁避免与检测：银行家算法 & 资源分配图化简全流程
+
+<RemotionVideo id="os-banker-deadlock" />
+
+### 第二章核心考场速查
+
+1. **死锁的四个必要条件（缺一不可）**
+   - **互斥条件**、**不剥夺条件（不可抢占）**、**请求和保持条件**、**循环等待条件**。
+2. **银行家算法核心公式与四步判定**
+   - $\text{Need}[i] = \text{Max}[i] - \text{Allocation}[i]$，$\text{Available} = \text{Total} - \sum \text{Allocation}[i]$；
+   - **请求检查 4 步**：① $\text{Request}_i \le \text{Need}_i$；② $\text{Request}_i \le \text{Available}$；③ 试探分配；④ 运行安全性算法找完整安全序列（回收 $\text{Allocation}$ 累加进 $\text{Work}$），**若无安全序列立即回滚并阻塞进程**；
+   - **考点辨析**：安全状态 $\Rightarrow$ 一定无死锁；**不安全状态 $\neq$ 一定立即死锁**，但存在进入死锁的风险。
+3. **资源分配图（RAG）与死锁定理**
+   - **画图规则**：**资源框 $\to$ 进程圆**为**已分配边**（绿弧），**进程圆 $\to$ 资源框**为**请求边**（红弧）；
+   - **环路判定**：无环 $\Rightarrow$ 一定不死锁；**单实例有环 $\Leftrightarrow$ 死锁**；**多实例有环只是必要条件**，未必死锁；
+   - **死锁定理（充要条件）**：不断消去所有请求都能满足的**非阻塞进程**及其全部关联边并释放资源，**系统死锁 $\Leftrightarrow$ 资源分配图不可完全化简**。

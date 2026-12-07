@@ -268,6 +268,30 @@ export const REMOTION_REGISTRY = {
 		],
 		loader: () => import("./compositions/Alu8BitOpsLesson"),
 	},
+	"os-banker-deadlock": {
+		id: "os-banker-deadlock",
+		title: "408 操作系统 银行家算法、资源分配图与死锁定理全解",
+		subtitle: "Need/Available 逐行推演、5 轮安全性序列与请求四步判别、SVG 矢量资源分配图环路辨析与死锁定理化简",
+		badge: "408 操作系统",
+		stageBg: "#FFFFFF",
+		stageAccent: "#8B7CF6",
+		durationInFrames: 2900,
+		fps: 30,
+		width: 1280,
+		height: 720,
+		defaultProps: {
+			lessonTitle: "银行家算法、资源分配图与死锁定理全解",
+		},
+		chapters: [
+			{ label: "01 银行家四表", frame: 0, description: "Max / Allocation / Need / Available 计算关系推演" },
+			{ label: "02 安全性算法", frame: 300, description: "5 轮扫描 Need <= Work 与安全序列 <P1, P3, P4, P0, P2>" },
+			{ label: "03 请求四步判定", frame: 1090, description: "合法/可用/试分配/安全性检验，不安全立即回滚" },
+			{ label: "04 资源图画法", frame: 1530, description: "绿弧已占有、红弧请求 wait 的 SVG 矢量图例" },
+			{ label: "05 环路与死锁", frame: 1870, description: "单实例有环必死锁 vs 多实例有环未必死锁对比" },
+			{ label: "06 死锁定理化简", frame: 2330, description: "逐步消去非阻塞线程释放资源 vs 不可完全化简死锁判定" },
+		],
+		loader: () => import("./compositions/OsBankerDeadlockLesson"),
+	},
 } satisfies Record<string, RemotionRegistryEntry<any>>;
 
 export type RemotionCompositionId = keyof typeof REMOTION_REGISTRY;
