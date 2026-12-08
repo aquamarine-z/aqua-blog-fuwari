@@ -1,5 +1,6 @@
 import { Player, type PlayerRef } from "@remotion/player";
 import {
+	ChevronsRight,
 	Film,
 	Maximize2,
 	Minimize2,
@@ -30,6 +31,10 @@ import { getRemotionEntry } from "@/remotion/registry";
 import type { RemotionChapter } from "@/remotion/types";
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+const LONG_PRESS_DELAY_MS = 280;
+const DOUBLE_CLICK_WINDOW_MS = 220;
+const TOUCH_DOUBLE_TAP_MS = 280;
+const POINTER_MOVE_TOLERANCE_PX = 10;
 const PLAYER_STYLE: React.CSSProperties = { width: "100%", height: "100%" };
 const renderPlayerLoading = () => (
 	<div className="flex h-full w-full items-center justify-center text-sm text-white/70">
@@ -189,10 +194,30 @@ export function RemotionPlayer<
 	const wasPlayingBeforeScrubRef = useRef(false);
 	const scrubCleanupRef = useRef<(() => void) | null>(null);
 	const handlingEndRef = useRef(false);
+	const longPressTimerRef = useRef<number | null>(null);
+	const singleClickTimerRef = useRef<number | null>(null);
+	const isBoostingRef = useRef(false);
+	const wasPausedBeforeBoostRef = useRef(false);
+	const pointerOriginRef = useRef<{
+		x: number;
+		y: number;
+		active: boolean;
+		moved: boolean;
+		pointerType: string;
+	}>({ x: 0, y: 0, active: false, moved: false, pointerType: "" });
+	const lastTouchTapRef = useRef<{ time: number; x: number; y: number }>({
+		time: 0,
+		x: 0,
+		y: 0,
+	});
+	const suppressClickUntilRef = useRef(0);
+	const boostCleanupRef = useRef<(() => void) | null>(null);
 
 	const [playerInstance, setPlayerInstance] = useState<PlayerRef | null>(null);
 	const [mounted, setMounted] = useState(false);
 	const [isPlaying, setIsPlaying] = useState(autoPlay);
+	const [isScrubbing, setIsScrubbing] = useState(false);
+	const [longPressBoostRate, setLongPressBoostRate] = useState<number | null>(null);
 	const [currentFrame, setCurrentFrame] = useState(0);
 	const [isMuted, setIsMuted] = useState(muted);
 	const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
@@ -316,7 +341,9 @@ export function RemotionPlayer<
 			setIsMuted(detail.isMuted);
 		};
 		const onRateChange = ({ detail }: { detail: { playbackRate: number } }) => {
-			setRate(detail.playbackRate);
+			if (!isBoostingRef.current) {
+				setRate(detail.playbackRate);
+			}
 		};
 
 		player.addEventListener("frameupdate", onFrameUpdate);
@@ -336,12 +363,46 @@ export function RemotionPlayer<
 		};
 	}, [playerInstance, loop, maxFrame]);
 
+	const clearLongPressTimer = useCallback(() => {
+		if (longPressTimerRef.current !== null && typeof window !== "undefined") {
+			window.clearTimeout(longPressTimerRef.current);
+		}
+		longPressTimerRef.current = null;
+	}, []);
+
+	const clearSingleClickTimer = useCallback(() => {
+		if (singleClickTimerRef.current !== null && typeof window !== "undefined") {
+			window.clearTimeout(singleClickTimerRef.current);
+		}
+		singleClickTimerRef.current = null;
+	}, []);
+
+	const endLongPressBoost = useCallback(() => {
+		clearLongPressTimer();
+		boostCleanupRef.current?.();
+		boostCleanupRef.current = null;
+		pointerOriginRef.current.active = false;
+		if (!isBoostingRef.current) return;
+		isBoostingRef.current = false;
+		setLongPressBoostRate(null);
+		if (typeof performance !== "undefined") {
+			suppressClickUntilRef.current = performance.now() + 200;
+		}
+		if (wasPausedBeforeBoostRef.current) {
+			wasPausedBeforeBoostRef.current = false;
+			playerRef.current?.pause();
+		}
+	}, [clearLongPressTimer]);
+
 	useEffect(() => {
 		return () => {
+			clearLongPressTimer();
+			clearSingleClickTimer();
+			boostCleanupRef.current?.();
 			scrubCleanupRef.current?.();
 			playerRef.current?.pause();
 		};
-	}, []);
+	}, [clearLongPressTimer, clearSingleClickTimer]);
 
 	const mergedInputProps = useMemo(
 		() => ({
@@ -423,6 +484,8 @@ export function RemotionPlayer<
 	}, [currentFrame, isPlaying]);
 
 	const handleToggleFullscreen = useCallback(async () => {
+		endLongPressBoost();
+		clearSingleClickTimer();
 		const doc = document as DocumentWithWebkitFullscreen;
 
 		if (isPseudoFullscreen) {
@@ -467,7 +530,151 @@ export function RemotionPlayer<
 		}
 
 		enterPseudoFullscreen();
-	}, [currentFrame, enterPseudoFullscreen, isNativeFullscreen, isPlaying, isPseudoFullscreen]);
+	}, [
+		clearSingleClickTimer,
+		currentFrame,
+		endLongPressBoost,
+		enterPseudoFullscreen,
+		isNativeFullscreen,
+		isPlaying,
+		isPseudoFullscreen,
+	]);
+
+	const handleStagePointerDown = useCallback(
+		(e: React.PointerEvent<HTMLElement>) => {
+			if (e.pointerType === "mouse" && e.button !== 0) return;
+			// A fresh pointer press cancels any pending trailing-click suppression from a previous hold/tap
+			suppressClickUntilRef.current = 0;
+			clearLongPressTimer();
+			boostCleanupRef.current?.();
+			pointerOriginRef.current = {
+				x: e.clientX,
+				y: e.clientY,
+				active: true,
+				moved: false,
+				pointerType: e.pointerType,
+			};
+			if (typeof window === "undefined") return;
+			const onGlobalRelease = () => {
+				endLongPressBoost();
+			};
+			window.addEventListener("pointerup", onGlobalRelease);
+			window.addEventListener("pointercancel", onGlobalRelease);
+			window.addEventListener("blur", onGlobalRelease);
+			boostCleanupRef.current = () => {
+				window.removeEventListener("pointerup", onGlobalRelease);
+				window.removeEventListener("pointercancel", onGlobalRelease);
+				window.removeEventListener("blur", onGlobalRelease);
+			};
+
+			longPressTimerRef.current = window.setTimeout(() => {
+				longPressTimerRef.current = null;
+				if (!pointerOriginRef.current.active || pointerOriginRef.current.moved) return;
+				const player = playerRef.current;
+				if (!player) return;
+				const currentlyPlaying = Boolean(player.isPlaying?.() ?? isPlaying);
+				const liveFrame = Math.round(player.getCurrentFrame?.() ?? currentFrame);
+				if (!currentlyPlaying && liveFrame >= maxFrame) return;
+
+				clearSingleClickTimer();
+				wasPausedBeforeBoostRef.current = !currentlyPlaying;
+				isBoostingRef.current = true;
+				setLongPressBoostRate(rate >= 2 ? 3 : 2);
+				if (!currentlyPlaying) {
+					player.play();
+				}
+			}, LONG_PRESS_DELAY_MS);
+		},
+		[clearLongPressTimer, clearSingleClickTimer, currentFrame, endLongPressBoost, isPlaying, maxFrame, rate],
+	);
+
+	const handleStagePointerMove = useCallback(
+		(e: React.PointerEvent<HTMLElement>) => {
+			if (!pointerOriginRef.current.active || isBoostingRef.current) return;
+			const dist = Math.hypot(
+				e.clientX - pointerOriginRef.current.x,
+				e.clientY - pointerOriginRef.current.y,
+			);
+			if (dist > POINTER_MOVE_TOLERANCE_PX) {
+				pointerOriginRef.current.moved = true;
+				clearLongPressTimer();
+			}
+		},
+		[clearLongPressTimer],
+	);
+
+	const handleStagePointerUp = useCallback(
+		(e: React.PointerEvent<HTMLElement>) => {
+			const wasBoosting = isBoostingRef.current;
+			const wasMoved = pointerOriginRef.current.moved;
+			const isTouchTap = e.pointerType === "touch" && !wasBoosting && !wasMoved;
+			endLongPressBoost();
+			if (!isTouchTap || typeof performance === "undefined") return;
+
+			const now = performance.now();
+			const prev = lastTouchTapRef.current;
+			const dist = Math.hypot(e.clientX - prev.x, e.clientY - prev.y);
+			if (now - prev.time <= TOUCH_DOUBLE_TAP_MS && dist <= 36) {
+				lastTouchTapRef.current = { time: 0, x: 0, y: 0 };
+				clearSingleClickTimer();
+				suppressClickUntilRef.current = now + 450;
+				void handleToggleFullscreen();
+			} else {
+				lastTouchTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+			}
+		},
+		[clearSingleClickTimer, endLongPressBoost, handleToggleFullscreen],
+	);
+
+	const handleStagePointerCancel = useCallback(() => {
+		endLongPressBoost();
+	}, [endLongPressBoost]);
+
+	const handleStageClick = useCallback(
+		(e: React.MouseEvent<HTMLElement>) => {
+			if (typeof performance !== "undefined" && performance.now() < suppressClickUntilRef.current) {
+				return;
+			}
+			// Keyboard activation or direct DOM .click() toggles immediately without double-click delay
+			if (e.detail === 0) {
+				clearSingleClickTimer();
+				handleTogglePlay(e);
+				return;
+			}
+			if (e.detail >= 2) {
+				clearSingleClickTimer();
+				return;
+			}
+			clearSingleClickTimer();
+			if (typeof window === "undefined") {
+				handleTogglePlay(e);
+				return;
+			}
+			singleClickTimerRef.current = window.setTimeout(() => {
+				singleClickTimerRef.current = null;
+				handleTogglePlay();
+			}, DOUBLE_CLICK_WINDOW_MS);
+		},
+		[clearSingleClickTimer, handleTogglePlay],
+	);
+
+	const handleStageDoubleClick = useCallback(
+		(e: React.MouseEvent<HTMLElement>) => {
+			e.preventDefault();
+			if (typeof performance !== "undefined" && performance.now() < suppressClickUntilRef.current) {
+				return;
+			}
+			clearSingleClickTimer();
+			void handleToggleFullscreen();
+		},
+		[clearSingleClickTimer, handleToggleFullscreen],
+	);
+
+	const handleStageContextMenu = useCallback((e: React.MouseEvent<HTMLElement>) => {
+		if (isBoostingRef.current || pointerOriginRef.current.pointerType === "touch") {
+			e.preventDefault();
+		}
+	}, []);
 
 	const isPortraitViewport = viewport.h > viewport.w;
 	const isRotated90 = isPseudoFullscreen && isPortraitViewport && forceLandscape;
@@ -477,6 +684,7 @@ export function RemotionPlayer<
 		scrubCleanupRef.current = null;
 		if (!isScrubbingRef.current) return;
 		isScrubbingRef.current = false;
+		setIsScrubbing(false);
 		if (wasPlayingBeforeScrubRef.current) {
 			wasPlayingBeforeScrubRef.current = false;
 			playerRef.current?.play();
@@ -486,6 +694,7 @@ export function RemotionPlayer<
 	const startScrub = useCallback(() => {
 		if (isScrubbingRef.current) return;
 		isScrubbingRef.current = true;
+		setIsScrubbing(true);
 		const currentlyPlaying = Boolean(playerRef.current?.isPlaying?.() ?? isPlaying);
 		wasPlayingBeforeScrubRef.current = currentlyPlaying;
 		if (currentlyPlaying) {
@@ -524,6 +733,7 @@ export function RemotionPlayer<
 		(e: React.KeyboardEvent<HTMLDivElement>) => {
 			if (e.target instanceof HTMLInputElement) return;
 			if (e.code === "Space") {
+				if (e.target instanceof HTMLButtonElement) return;
 				e.preventDefault();
 				handleTogglePlay();
 			} else if (e.code === "ArrowLeft") {
@@ -550,6 +760,10 @@ export function RemotionPlayer<
 			</div>
 		);
 	}
+
+	const effectiveRate = longPressBoostRate ?? rate;
+	const showPausedOverlay =
+		mounted && showControls && !nativeControls && !isPlaying && !isScrubbing && longPressBoostRate === null;
 
 	const aspectW = resolvedWidth;
 	const aspectH = resolvedHeight;
@@ -714,9 +928,9 @@ export function RemotionPlayer<
 									loop={loop}
 									autoPlay={autoPlay}
 									initiallyMuted={isMuted}
-									playbackRate={rate}
+									playbackRate={effectiveRate}
 									controls={nativeControls}
-									clickToPlay={true}
+									clickToPlay={nativeControls}
 									doubleClickToFullscreen={false}
 									allowFullscreen={false}
 									spaceKeyToPlayOrPause={false}
@@ -745,23 +959,54 @@ export function RemotionPlayer<
 						</div>
 					)}
 
-					{/* Subtle unplayed center play prompt */}
-					{mounted && showControls && !nativeControls && !isPlaying && currentFrame === 0 && (
+					{/* Unified stage gesture & pause overlay: click play/pause, long-press speed boost, double-click fullscreen */}
+					{mounted && showControls && !nativeControls && (
 						<button
 							type="button"
-							onClick={handleTogglePlay}
-							aria-label="播放教学视频"
+							onPointerDown={handleStagePointerDown}
+							onPointerMove={handleStagePointerMove}
+							onPointerUp={handleStagePointerUp}
+							onPointerCancel={handleStagePointerCancel}
+							onClick={handleStageClick}
+							onDoubleClick={handleStageDoubleClick}
+							onContextMenu={handleStageContextMenu}
+							aria-label={isPlaying ? "暂停教学视频" : "播放教学视频"}
+							style={{
+								touchAction: isFullscreen ? "manipulation" : "pan-y",
+								WebkitTouchCallout: "none",
+							}}
 							className={cn(
-								"group absolute inset-0 z-10 flex items-center justify-center transition-colors",
-								isLightStage
-									? "bg-black/[0.025] hover:bg-black/[0.05]"
-									: "bg-black/15 hover:bg-black/25",
+								"group absolute inset-0 z-10 flex cursor-pointer items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--primary)]",
+								showPausedOverlay
+									? isLightStage
+										? "bg-black/[0.025] hover:bg-black/[0.05]"
+										: "bg-black/15 hover:bg-black/25"
+									: "bg-transparent",
 							)}
 						>
-							<span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary)]/90 text-white shadow-md transition-transform group-hover:scale-105 sm:h-14 sm:w-14">
-								<Play className="ml-0.5 h-5 w-5 fill-current sm:h-6 sm:w-6" />
-							</span>
+							{showPausedOverlay && (
+								<span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary)]/90 text-white shadow-md transition-transform group-hover:scale-105 sm:h-14 sm:w-14">
+									<Play className="ml-0.5 h-5 w-5 fill-current sm:h-6 sm:w-6" />
+								</span>
+							)}
 						</button>
+					)}
+
+					{/* Long-press speed boost status pill */}
+					{mounted && !nativeControls && longPressBoostRate !== null && (
+						<div
+							role="status"
+							aria-live="polite"
+							className={cn(
+								"pointer-events-none absolute left-1/2 top-3 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-md backdrop-blur-sm",
+								isLightStage
+									? "border border-black/10 bg-slate-900/85 text-white"
+									: "border border-white/15 bg-black/75 text-white",
+							)}
+						>
+							<ChevronsRight className="h-3.5 w-3.5 text-[var(--primary)]" />
+							<span className="tabular-nums">{longPressBoostRate}x 快进中</span>
+						</div>
 					)}
 				</div>
 			</div>
@@ -947,9 +1192,10 @@ export function RemotionPlayer<
 									isFullscreen
 										? "text-slate-200 hover:bg-white/10 hover:text-[var(--primary)]"
 										: "btn-plain text-75 hover:text-[var(--primary)]",
+									longPressBoostRate !== null && "text-[var(--primary)]",
 								)}
 							>
-								{rate}x
+								{effectiveRate}x
 							</button>
 
 							<button
