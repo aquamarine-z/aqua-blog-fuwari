@@ -9,7 +9,7 @@ import {
 export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1280;
 export const VIDEO_HEIGHT = 720;
-export const DURATION_IN_FRAMES = 1440;
+export const DURATION_IN_FRAMES = 3600; // 120.0s @ 30fps (2.5x slower for comfortable reading)
 
 export interface CoCpuDatapathLessonProps extends Record<string, unknown> {
 	lessonTitle?: string;
@@ -54,10 +54,12 @@ const C = {
 	amber: "#D97706",
 	amberDark: "#B45309",
 	amberBg: "#FEF3C7",
+	amberSoft: "#FFFBEB",
 
 	emerald: "#059669",
 	emeraldDark: "#047857",
 	emeraldBg: "#D1FAE5",
+	emeraldSoft: "#ECFDF5",
 
 	rose: "#E11D48",
 	roseDark: "#BE123C",
@@ -71,8 +73,17 @@ const FONT_MONO =
 
 const easeInOutCubic = Easing.inOut(Easing.cubic);
 
+// 3-Beat Explain-First Rhythm Thresholds inside every micro-step:
+// Beat 1 [0.00, 0.35): Pause & Explain First + Pulsing Dashed Focus Halo
+// Beat 2 [0.35, 0.75): Signal Activation + Smooth Bus Data Packet Flow
+// Beat 3 [0.75, 1.00]: Hold Completed State + Crisp Checkmark Summary
+const BEAT1_END = 0.35;
+const BEAT2_END = 0.75;
+
+type BeatPhase = "explain" | "animate" | "summary";
+
 // ============================================================================
-// 2. CHAPTER METADATA (5 CHAPTERS = 1440 FRAMES = 48.0s @ 30fps)
+// 2. CHAPTER METADATA (5 CHAPTERS = 3600 FRAMES = 120.0s @ 30fps)
 // ============================================================================
 export const CHAPTERS: ChapterMeta[] = [
 	{
@@ -81,7 +92,7 @@ export const CHAPTERS: ChapterMeta[] = [
 		shortLabel: "01 总览",
 		label: "01 单总线 CPU 数据通路总览",
 		frame: 0,
-		duration: 240,
+		duration: 540,
 		description:
 			"所有部件挂接于同一条内部总线，每个时钟周期仅允许 1 组数据上总线；示例指令 ADD R1, (R2)",
 		accent: C.indigo,
@@ -95,8 +106,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "02",
 		shortLabel: "02 取指 IF",
 		label: "02 取指周期 (IF)：PC→MAR→M→MDR→IR",
-		frame: 240,
-		duration: 330,
+		frame: 540,
+		duration: 900,
 		description:
 			"由 PC 给出指令地址送 MAR，访存读指令经 MDR 装入 IR，同时完成 PC+4 更新并送 CU 译码",
 		accent: C.sky,
@@ -110,8 +121,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "03",
 		shortLabel: "03 间址 IND",
 		label: "03 间址周期 (IND)：取有效地址",
-		frame: 570,
-		duration: 240,
+		frame: 1440,
+		duration: 570,
 		description:
 			"译码识别间接寻址 (R2)，将间址指针 0x0200 送 MAR，访存取出有效地址 EA = 0x0240 锁存",
 		accent: C.amber,
@@ -125,8 +136,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "04",
 		shortLabel: "04 执行 EX",
 		label: "04 执行周期 (EX)：Y/ALU/Z 微操作",
-		frame: 810,
-		duration: 330,
+		frame: 2010,
+		duration: 780,
 		description:
 			"按有效地址取操作数 0x002B 至 MDR；先送 R1 到暂存器 Y，再送 MDR 经 ALU 相加锁存 Z，最后写回 R1",
 		accent: C.emerald,
@@ -140,8 +151,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "05",
 		shortLabel: "05 中断&考点",
 		label: "05 中断周期与 408 高频考点",
-		frame: 1140,
-		duration: 300,
+		frame: 2790,
+		duration: 810,
 		description:
 			"中断隐指令完成关中断、SP-1 压栈保存断点 PC、装入中断向量；总结 Y/Z 存在意义与 408 必考陷阱",
 		accent: C.rose,
@@ -180,10 +191,15 @@ interface MicroStep {
 	rtl: string;
 	title: string;
 	detail: string;
+	explainHint: string;
+	actionHint: string;
+	resultSummary: string;
 	signals: string[];
 	activeUnits: UnitId[];
 	sourceUnit?: UnitId;
 	targetUnit?: UnitId;
+	viaUnits?: UnitId[];
+	focusUnits?: UnitId[];
 	pulsePath?: Array<[number, number]>;
 	pulseLabel?: string;
 	pulseColor?: string;
@@ -224,19 +240,53 @@ const ANCHOR = {
 	Z_BUS: [420, 448] as [number, number],
 };
 
+// Exact SVG bounding boxes for pulsing dashed focus halos & role tags
+type TagPosition = "top" | "bottom" | "right" | "gpr-top-left" | "gpr-top-right";
+
+interface UnitBound {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	rx: number;
+	tagPos: TagPosition;
+	shortName: string;
+}
+
+const UNIT_BOUNDS: Record<UnitId, UnitBound> = {
+	MEM: { x: 16, y: 96, w: 132, h: 208, rx: 9, tagPos: "top", shortName: "主存 M" },
+	PC: { x: 184, y: 38, w: 104, h: 58, rx: 8, tagPos: "top", shortName: "PC" },
+	MAR: { x: 184, y: 130, w: 104, h: 58, rx: 8, tagPos: "top", shortName: "MAR" },
+	MDR: { x: 184, y: 220, w: 104, h: 58, rx: 8, tagPos: "top", shortName: "MDR" },
+	IR: { x: 184, y: 326, w: 104, h: 62, rx: 8, tagPos: "top", shortName: "IR" },
+	CU: { x: 16, y: 334, w: 136, h: 156, rx: 10, tagPos: "top", shortName: "CU" },
+	GPRS: { x: 420, y: 38, w: 300, h: 148, rx: 10, tagPos: "top", shortName: "GPRs" },
+	R1: { x: 432, y: 94, w: 276, h: 23, rx: 5, tagPos: "gpr-top-left", shortName: "R1" },
+	R2: { x: 432, y: 122, w: 276, h: 23, rx: 5, tagPos: "gpr-top-right", shortName: "R2" },
+	SP: { x: 432, y: 150, w: 276, h: 23, rx: 5, tagPos: "gpr-top-right", shortName: "SP" },
+	Y: { x: 420, y: 208, w: 156, h: 58, rx: 8, tagPos: "right", shortName: "Y" },
+	ALU: { x: 450, y: 314, w: 156, h: 70, rx: 10, tagPos: "right", shortName: "ALU" },
+	Z: { x: 420, y: 418, w: 196, h: 60, rx: 8, tagPos: "bottom", shortName: "Z" },
+	BUS: { x: BUS_X - 11, y: 24, w: 22, h: 480, rx: 11, tagPos: "top", shortName: "总线" },
+};
+
 const MICRO_STEPS: MicroStep[] = [
-	// ---- CHAPTER 01: OVERVIEW (0..240) ----
+	// ---- CHAPTER 01: OVERVIEW (0..540, 180f each = 6.0s/step) ----
 	{
 		id: "ov-1",
 		chapterIndex: 0,
 		startFrame: 0,
-		endFrame: 80,
+		endFrame: 180,
 		stepTag: "结构 1",
 		rtl: "Single Internal Bus 互联全部寄存器",
 		title: "单内部总线与三态门控制",
 		detail: "PC/MAR/MDR/IR/GPRs/Y/Z 均通过 Xout/Xin 三态门挂接于中央内部总线",
+		explainHint: "先看中央单总线与两侧寄存器：所有部件共用一条通道，每拍仅允许 1 组数据上总线",
+		actionHint: "演示总线传输通道：由三态门 Xout 控制送出、Xin 控制写入，分时复用避免冲突",
+		resultSummary: "已明确单总线核心约束：任意时刻只能有 1 个输出门打开，否则发生总线竞争",
 		signals: ["Xout", "Xin", "Single Bus"],
 		activeUnits: ["BUS", "PC", "MAR", "MDR", "IR", "GPRS"],
+		focusUnits: ["BUS", "PC", "MAR", "GPRS"],
 		busActive: true,
 		pulsePath: [
 			[BUS_X, 54],
@@ -248,14 +298,18 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "ov-2",
 		chapterIndex: 0,
-		startFrame: 80,
-		endFrame: 160,
+		startFrame: 180,
+		endFrame: 360,
 		stepTag: "结构 2",
 		rtl: "Y (输入暂存) + ALU (组合逻辑) + Z (输出暂存)",
 		title: "运算通路与 Y / Z 暂存器",
 		detail: "ALU 无存储功能；Y 锁存第一操作数，Z 锁存运算结果隔离内部总线",
+		explainHint: "重点看右下角 Y→ALU→Z：ALU 是纯组合电路无记忆，单总线双操作数必须靠 Y/Z 暂存",
+		actionHint: "演示运算通路流向：操作数 A 先存 Y，操作数 B 经总线直通 ALU，结果落入 Z 暂存",
+		resultSummary: "已掌握 Y/Z 分工：Y 暂存第一输入端 A，Z 隔离 ALU 输出防止回灌内部总线",
 		signals: ["Yin", "ALU_OP", "Zin", "Zout"],
 		activeUnits: ["Y", "ALU", "Z", "BUS"],
+		focusUnits: ["Y", "ALU", "Z"],
 		busActive: false,
 		pulsePath: [
 			[484, 266],
@@ -269,28 +323,35 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "ov-3",
 		chapterIndex: 0,
-		startFrame: 160,
-		endFrame: 240,
+		startFrame: 360,
+		endFrame: 540,
 		stepTag: "示例",
 		rtl: "ADD R1, (R2)  [R1=0x0015, R2=0x0200]",
 		title: "即将追踪的 408 经典指令",
 		detail: "M[0x0100]=指令, M[0x0200]=0x0240(EA), M[0x0240]=0x002B(43)",
+		explainHint: "先核对初始状态：PC=0x0100 指向指令，R1=21，R2=0x0200 指向间接地址单元",
+		actionHint: "即将按 IF 取指 → IND 间址 → EX 执行 → INT 中断 四大周期逐步拆解每拍微操作",
+		resultSummary: "初值确认完毕：最终目标 R1 ← 21 + 43 = 64 (0x0040)，下面进入取指周期 IF",
 		signals: ["IF", "IND", "EX", "INT"],
 		activeUnits: ["MEM", "PC", "R1", "R2", "CU"],
+		focusUnits: ["MEM", "PC", "R1", "R2"],
 		busActive: false,
 		memHighlightAddr: "0x0100",
 	},
 
-	// ---- CHAPTER 02: IF FETCH (240..570) ----
+	// ---- CHAPTER 02: IF FETCH (540..1440, 180f each = 6.0s/step) ----
 	{
 		id: "if-1",
 		chapterIndex: 1,
-		startFrame: 240,
-		endFrame: 306,
+		startFrame: 540,
+		endFrame: 720,
 		stepTag: "IF · T1",
 		rtl: "(PC) → Bus → MAR",
 		title: "指令地址送 MAR",
 		detail: "打开 PCout 与 MARin，将 PC 中指令地址 0x0100 经内部总线送入 MAR",
+		explainHint: "取指第 1 步：先把 PC 中的指令地址 0x0100 送入地址寄存器 MAR，准备访问主存",
+		actionHint: "激活 PCout 与 MARin：0x0100 从 PC 经单内部总线流向 MAR",
+		resultSummary: "MAR 已更新为 0x0100（指向主存指令单元），下一步即可发出读主存命令",
 		signals: ["PCout", "MARin"],
 		activeUnits: ["PC", "BUS", "MAR", "CU"],
 		sourceUnit: "PC",
@@ -308,16 +369,20 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "if-2",
 		chapterIndex: 1,
-		startFrame: 306,
-		endFrame: 372,
+		startFrame: 720,
+		endFrame: 900,
 		stepTag: "IF · T2",
 		rtl: "Read: M(MAR) → MDR",
 		title: "主存读指令至 MDR",
 		detail: "CU 发 MemR 读命令，按 MAR=0x0100 读出指令 ADD R1,(R2) 装入 MDR",
+		explainHint: "取指第 2 步：不占内部总线！按 MAR=0x0100 经地址/数据线从主存读出指令到 MDR",
+		actionHint: "激活 MemR 与 MDRinE：主存 M[0x0100] 读出 ADD R1,(R2) 写入 MDR",
+		resultSummary: "MDR 已装入指令 ADD R1,(R2)；注意此步未占用内部总线，可与 PC+4 并行",
 		signals: ["MemR", "MDRinE"],
 		activeUnits: ["MAR", "MEM", "MDR", "CU"],
 		sourceUnit: "MEM",
 		targetUnit: "MDR",
+		viaUnits: ["MAR"],
 		pulsePath: [
 			ANCHOR.MAR_MEM,
 			ANCHOR.MEM_ADDR,
@@ -335,16 +400,20 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "if-3",
 		chapterIndex: 1,
-		startFrame: 372,
-		endFrame: 438,
+		startFrame: 900,
+		endFrame: 1080,
 		stepTag: "IF · T3",
 		rtl: "(PC) + 4 → Z → PC",
 		title: "PC 增量指向下条指令",
 		detail: "PC 经总线送 ALU 加 4（可与访存重叠），结果经 Z 写回 PC = 0x0104",
+		explainHint: "取指第 3 步：PC 值 0x0100 需加 4 指向下条指令，经 ALU 计算后借 Z 暂存再回写 PC",
+		actionHint: "激活 PCout / ALU_ADD(+4) / Zin → Zout / PCin：0x0100+4=0x0104 经 Z 写回 PC",
+		resultSummary: "Z 暂存 0x0104 并已写回 PC，PC 现指向下条指令地址 0x0104",
 		signals: ["PCout", "+4", "ALU_ADD", "Zin", "Zout", "PCin"],
 		activeUnits: ["PC", "BUS", "ALU", "Z", "CU"],
 		sourceUnit: "PC",
 		targetUnit: "PC",
+		viaUnits: ["ALU", "Z"],
 		pulsePath: [
 			ANCHOR.PC_BUS,
 			[BUS_X, 68],
@@ -365,12 +434,15 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "if-4",
 		chapterIndex: 1,
-		startFrame: 438,
-		endFrame: 504,
+		startFrame: 1080,
+		endFrame: 1260,
 		stepTag: "IF · T4",
 		rtl: "(MDR) → Bus → IR",
 		title: "指令装入指令寄存器 IR",
 		detail: "打开 MDRout 与 IRin，将取回的指令送入 IR 稳定保存",
+		explainHint: "取指第 4 步：MDR 后续还要读写数据，必须把指令转存到指令寄存器 IR 中长期保持",
+		actionHint: "激活 MDRout 与 IRin：指令 ADD R1,(R2) 从 MDR 经内部总线送入 IR",
+		resultSummary: "IR 已稳定保存 ADD R1,(R2)，接下来即可将操作码送往控制器 CU 译码",
 		signals: ["MDRout", "IRin"],
 		activeUnits: ["MDR", "BUS", "IR", "CU"],
 		sourceUnit: "MDR",
@@ -388,12 +460,15 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "if-5",
 		chapterIndex: 1,
-		startFrame: 504,
-		endFrame: 570,
+		startFrame: 1260,
+		endFrame: 1440,
 		stepTag: "ID · T5",
 		rtl: "OP(IR) → CU (指令译码)",
 		title: "CU 译码并判定寻址方式",
 		detail: "IR 操作码送 CU 译码：识别为间接寻址 ADD，下一周期进入间址周期 IND",
+		explainHint: "取指末步（译码）：将 IR 中的操作码字段直接送 CU，识别指令类型与寻址方式",
+		actionHint: "OP(IR)→CU 专用连线传输：CU 译码识别出 ADD 且源操作数为间接寻址 (R2)",
+		resultSummary: "译码完成！因存在间接寻址，CPU 下一周期转入间址周期 IND（而非直接执行）",
 		signals: ["OP(IR)→CU", "Decode", "Next: IND"],
 		activeUnits: ["IR", "CU"],
 		sourceUnit: "IR",
@@ -404,16 +479,19 @@ const MICRO_STEPS: MicroStep[] = [
 		busActive: false,
 	},
 
-	// ---- CHAPTER 03: IND INDIRECT (570..810) ----
+	// ---- CHAPTER 03: IND INDIRECT (1440..2010, 190f each = 6.33s/step) ----
 	{
 		id: "ind-1",
 		chapterIndex: 2,
-		startFrame: 570,
-		endFrame: 650,
+		startFrame: 1440,
+		endFrame: 1630,
 		stepTag: "IND · T1",
 		rtl: "(R2) → Bus → MAR",
 		title: "间址指针 R2 送入 MAR",
 		detail: "打开 R2out 与 MARin，将间址指针 0x0200 经内部总线送入 MAR",
+		explainHint: "间址第 1 步：R2 中存的是间址指针 0x0200（不是操作数），需先送 MAR 访存找真正地址",
+		actionHint: "激活 R2out 与 MARin：间址指针 0x0200 从 R2 经单内部总线送入 MAR",
+		resultSummary: "MAR 已更新为 0x0200，下一步读取 M[0x0200] 取出真正的有效地址 EA",
 		signals: ["R2out", "MARin"],
 		activeUnits: ["GPRS", "R2", "BUS", "MAR", "CU"],
 		sourceUnit: "R2",
@@ -431,16 +509,20 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "ind-2",
 		chapterIndex: 2,
-		startFrame: 650,
-		endFrame: 730,
+		startFrame: 1630,
+		endFrame: 1820,
 		stepTag: "IND · T2",
 		rtl: "Read: M(MAR) → MDR",
 		title: "访存读出有效地址 EA",
 		detail: "CU 发 MemR，读取 M[0x0200] 中存放的有效地址 EA = 0x0240 送至 MDR",
+		explainHint: "间址第 2 步：按 MAR=0x0200 访问主存，读出其中存放的真正有效地址 EA = 0x0240",
+		actionHint: "激活 MemR 与 MDRinE：主存 M[0x0200] 读出有效地址 0x0240 装入 MDR",
+		resultSummary: "MDR 已取得有效地址 EA = 0x0240（注意：这仍是地址，不是最终操作数 43）",
 		signals: ["MemR", "MDRinE"],
 		activeUnits: ["MAR", "MEM", "MDR", "CU"],
 		sourceUnit: "MEM",
 		targetUnit: "MDR",
+		viaUnits: ["MAR"],
 		pulsePath: [
 			ANCHOR.MAR_MEM,
 			ANCHOR.MEM_ADDR,
@@ -458,12 +540,15 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "ind-3",
 		chapterIndex: 2,
-		startFrame: 730,
-		endFrame: 810,
+		startFrame: 1820,
+		endFrame: 2010,
 		stepTag: "IND · T3",
 		rtl: "(MDR) → Bus → MAR",
 		title: "有效地址 EA 送入 MAR",
 		detail: "打开 MDRout 与 MARin，将有效地址 0x0240 锁存至 MAR（或 Ad(IR)）",
+		explainHint: "间址第 3 步：把刚刚读出的有效地址 0x0240 从 MDR 送入 MAR，供执行周期取操作数",
+		actionHint: "激活 MDRout 与 MARin：EA = 0x0240 经内部总线由 MDR 写入 MAR",
+		resultSummary: "MAR 已更新为 EA = 0x0240，间址周期结束，下一步进入执行周期 EX 读操作数",
 		signals: ["MDRout", "MARin"],
 		activeUnits: ["MDR", "BUS", "MAR", "CU"],
 		sourceUnit: "MDR",
@@ -479,20 +564,24 @@ const MICRO_STEPS: MicroStep[] = [
 		busActive: true,
 	},
 
-	// ---- CHAPTER 04: EX EXECUTE (810..1140) ----
+	// ---- CHAPTER 04: EX EXECUTE (2010..2790, 195f each = 6.5s/step) ----
 	{
 		id: "ex-1",
 		chapterIndex: 3,
-		startFrame: 810,
-		endFrame: 892,
+		startFrame: 2010,
+		endFrame: 2205,
 		stepTag: "EX · T1 (MEM)",
 		rtl: "Read: M(MAR) → MDR",
 		title: "按有效地址取操作数",
 		detail: "CU 发 MemR，从 M[0x0240] 读出第二操作数 0x002B (43) 装入 MDR",
+		explainHint: "执行第 1 步：MAR 已就绪为 0x0240，发 MemR 读出主存中的第二操作数 0x002B (43)",
+		actionHint: "激活 MemR 与 MDRinE：主存 M[0x0240] 将操作数 0x002B (43) 经数据线送入 MDR",
+		resultSummary: "MDR 已拿到第二操作数 0x002B (43)；但单总线不能把 R1 和 MDR 同时送 ALU！",
 		signals: ["MemR", "MDRinE"],
 		activeUnits: ["MAR", "MEM", "MDR", "CU"],
 		sourceUnit: "MEM",
 		targetUnit: "MDR",
+		viaUnits: ["MAR"],
 		pulsePath: [
 			ANCHOR.MAR_MEM,
 			ANCHOR.MEM_ADDR,
@@ -510,12 +599,15 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "ex-2",
 		chapterIndex: 3,
-		startFrame: 892,
-		endFrame: 974,
+		startFrame: 2205,
+		endFrame: 2400,
 		stepTag: "EX · T2 (Y)",
 		rtl: "(R1) → Bus → Y",
 		title: "第一操作数 R1 暂存至 Y",
 		detail: "打开 R1out 与 Yin，将 R1 = 0x0015 (21) 经总线锁存进暂存器 Y",
+		explainHint: "执行第 2 步（关键）：单总线每拍只能传 1 个数，先将 R1=21 送入暂存器 Y 锁存",
+		actionHint: "激活 R1out 与 Yin：第一操作数 0x0015 (21) 从 R1 经内部总线写入 Y",
+		resultSummary: "Y 暂存器已锁存 0x0015 (21) 并直连 ALU 左端，下一拍总线即可空出传送 MDR",
 		signals: ["R1out", "Yin"],
 		activeUnits: ["GPRS", "R1", "BUS", "Y", "CU"],
 		sourceUnit: "R1",
@@ -533,16 +625,20 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "ex-3",
 		chapterIndex: 3,
-		startFrame: 974,
-		endFrame: 1056,
+		startFrame: 2400,
+		endFrame: 2595,
 		stepTag: "EX · T3 (ALU)",
 		rtl: "(Y) + (MDR) → Z",
 		title: "第二操作数上总线，ALU 求和落 Z",
 		detail: "MDRout 送 0x002B 至 ALU 右端，与 Y 中 0x0015 相加得 0x0040 锁入 Z",
+		explainHint: "执行第 3 步（核心）：MDR 经总线入 ALU 右端与 Y(21) 相加，结果先锁入 Z 避免总线冲突",
+		actionHint: "激活 MDRout / ALU_ADD / Zin：43 走总线入 ALU，21+43=64 (0x0040) 落入 Z",
+		resultSummary: "Z 暂存器已锁存运算结果 0x0040 (64)，下一拍即可安全写回目标寄存器 R1",
 		signals: ["MDRout", "ALU_ADD", "Zin"],
 		activeUnits: ["MDR", "BUS", "Y", "ALU", "Z", "CU"],
 		sourceUnit: "MDR",
 		targetUnit: "Z",
+		viaUnits: ["Y", "ALU"],
 		pulsePath: [
 			ANCHOR.MDR_BUS,
 			[BUS_X, 250],
@@ -559,12 +655,15 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "ex-4",
 		chapterIndex: 3,
-		startFrame: 1056,
-		endFrame: 1140,
+		startFrame: 2595,
+		endFrame: 2790,
 		stepTag: "EX · T4 (WB)",
 		rtl: "(Z) → Bus → R1",
 		title: "运算结果从 Z 写回 R1",
 		detail: "打开 Zout 与 R1in，将 Z = 0x0040 (64) 经总线写回目标寄存器 R1",
+		explainHint: "执行第 4 步（写回）：此时总线已空闲，把 Z 中结果 0x0040 (64) 经总线写回 R1",
+		actionHint: "激活 Zout 与 R1in：运算结果 0x0040 (64) 由 Z 经内部总线写入 R1",
+		resultSummary: "R1 已更新为 0x0040 (=64 ✓)！ADD R1,(R2) 指令执行完毕，下面检测中断请求",
 		signals: ["Zout", "R1in"],
 		activeUnits: ["Z", "BUS", "GPRS", "R1", "CU"],
 		sourceUnit: "Z",
@@ -580,20 +679,24 @@ const MICRO_STEPS: MicroStep[] = [
 		busActive: true,
 	},
 
-	// ---- CHAPTER 05: INTERRUPT & 408 EXAM POINTS (1140..1440) ----
+	// ---- CHAPTER 05: INTERRUPT & 408 EXAM POINTS (2790..3600) ----
 	{
 		id: "int-1",
 		chapterIndex: 4,
-		startFrame: 1140,
-		endFrame: 1196,
+		startFrame: 2790,
+		endFrame: 2980,
 		stepTag: "INT · T1",
 		rtl: "(SP) - 1 → Z → MAR, SP",
 		title: "修改栈指针并送栈顶地址",
 		detail: "中断隐指令先将 SP 减 1 (0x0F00→0x0EFF)，送入 MAR 指向压栈位置",
+		explainHint: "中断第 1 步：响应中断后由硬件中断隐指令将 SP 减 1，得到新栈顶地址送 MAR",
+		actionHint: "激活 SPout / ALU_DEC / Zin → Zout / MARin / SPin：0x0F00-1=0x0EFF 写入 SP 与 MAR",
+		resultSummary: "SP 与 MAR 均更新为 0x0EFF，已定位主存堆栈写入位置，下一步压入断点 PC",
 		signals: ["SPout", "ALU_DEC", "Zin", "Zout", "MARin", "SPin"],
 		activeUnits: ["GPRS", "SP", "BUS", "ALU", "Z", "MAR", "CU"],
 		sourceUnit: "SP",
 		targetUnit: "MAR",
+		viaUnits: ["ALU", "Z"],
 		pulsePath: [
 			ANCHOR.SP_BUS,
 			[BUS_X, 156],
@@ -614,16 +717,20 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "int-2",
 		chapterIndex: 4,
-		startFrame: 1196,
-		endFrame: 1252,
+		startFrame: 2980,
+		endFrame: 3170,
 		stepTag: "INT · T2",
 		rtl: "(PC) → MDR → M(MAR)",
 		title: "断点 PC 经 MDR 压入主存栈",
 		detail: "打开 PCout/MDRin 将断点 0x0104 送 MDR，再发 MemW 写入 M[0x0EFF]",
+		explainHint: "中断第 2 步：把当前 PC 中的断点地址 0x0104 经 MDR 写入栈顶 M[0x0EFF] 保存",
+		actionHint: "激活 PCout / MDRin 与 MemW：断点 0x0104 先上总线进 MDR，再写入主存栈顶",
+		resultSummary: "断点 0x0104 已安全压入 M[0x0EFF]（注意：仅存断点 PC，通用寄存器由软件保护）",
 		signals: ["PCout", "MDRin", "MemW", "MDRoutE"],
 		activeUnits: ["PC", "BUS", "MDR", "MEM", "MAR", "CU"],
 		sourceUnit: "PC",
 		targetUnit: "MEM",
+		viaUnits: ["MDR", "MAR"],
 		pulsePath: [
 			ANCHOR.PC_BUS,
 			[BUS_X, 68],
@@ -642,12 +749,15 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "int-3",
 		chapterIndex: 4,
-		startFrame: 1252,
-		endFrame: 1308,
+		startFrame: 3170,
+		endFrame: 3360,
 		stepTag: "INT · T3",
 		rtl: "Vector → PC (关中断)",
 		title: "中断向量入口地址送入 PC",
 		detail: "CU 置关中断标志，并将中断服务程序入口向量 0x0800 装入 PC",
+		explainHint: "中断第 3 步：CU 关中断 (EINT=0) 并把中断向量地址 0x0800 送 PC，准备跳转服务程序",
+		actionHint: "激活 IntVec 与 PCin：中断向量 0x0800 由 CU 经内部总线装入 PC",
+		resultSummary: "PC 已跳转至中断入口 0x0800，中断周期完成！下一步总结 408 必考 Y/Z 原理",
 		signals: ["IntVec", "PCin", "EINT=0"],
 		activeUnits: ["CU", "BUS", "PC"],
 		sourceUnit: "CU",
@@ -665,14 +775,18 @@ const MICRO_STEPS: MicroStep[] = [
 	{
 		id: "int-4",
 		chapterIndex: 4,
-		startFrame: 1308,
-		endFrame: 1440,
+		startFrame: 3360,
+		endFrame: 3600,
 		stepTag: "408 必考",
 		rtl: "为何单总线必须设置 Y 与 Z 暂存器？",
 		title: "Y / Z 暂存器存在性 + 408 高频总结",
 		detail: "单总线每拍只能传 1 个数；Y 锁存第一输入，Z 锁存输出防止 ALU 输出直接回灌总线造成竞争！",
+		explainHint: "408 终极必考：请重点对照图中 Y、ALU、Z 与单总线，理解双暂存器缺一不可的原因",
+		actionHint: "Y 解决“总线每拍仅传 1 数，ALU 需双输入”；Z 解决“传 B 时总线被占，结果不能直回”",
+		resultSummary: "全篇复盘完成：IF 取指令 · IND 取 EA · EX 用 Y/Z 运算 · INT 隐指令压栈存断点",
 		signals: ["1数/周期", "Y锁存A端", "Z隔离输出", "硬件隐指令"],
 		activeUnits: ["BUS", "Y", "ALU", "Z"],
+		focusUnits: ["BUS", "Y", "ALU", "Z"],
 		busActive: true,
 		showYZConflictNote: true,
 	},
@@ -732,6 +846,12 @@ function formatTime(frame: number): string {
 	return `${mm}:${ss}`;
 }
 
+function stepCommitFrame(stepId: string, ratio: number = 0.7): number {
+	const s = MICRO_STEPS.find((item) => item.id === stepId);
+	if (!s) return Number.MAX_SAFE_INTEGER;
+	return Math.round(s.startFrame + (s.endFrame - s.startFrame) * ratio);
+}
+
 interface RegisterSnapshot {
 	pc: string;
 	mar: string;
@@ -759,33 +879,33 @@ function getRegisterSnapshot(frame: number): RegisterSnapshot {
 	let z: string = "0x0000";
 	let stackTopVal: string = "— (空闲)";
 
-	// IF updates
-	if (frame >= 285) mar = "0x0100";
-	if (frame >= 350) mdr = "ADD R1,(R2)";
-	if (frame >= 412) z = "0x0104";
-	if (frame >= 426) pc = "0x0104";
-	if (frame >= 482) ir = "ADD R1,(R2)";
+	// IF updates (synced to packet arrival at end of Beat 2)
+	if (frame >= stepCommitFrame("if-1", 0.7)) mar = "0x0100";
+	if (frame >= stepCommitFrame("if-2", 0.7)) mdr = "ADD R1,(R2)";
+	if (frame >= stepCommitFrame("if-3", 0.56)) z = "0x0104";
+	if (frame >= stepCommitFrame("if-3", 0.72)) pc = "0x0104";
+	if (frame >= stepCommitFrame("if-4", 0.7)) ir = "ADD R1,(R2)";
 
 	// IND updates
-	if (frame >= 624) mar = "0x0200";
-	if (frame >= 704) mdr = "0x0240";
-	if (frame >= 784) mar = "0x0240";
+	if (frame >= stepCommitFrame("ind-1", 0.7)) mar = "0x0200";
+	if (frame >= stepCommitFrame("ind-2", 0.7)) mdr = "0x0240";
+	if (frame >= stepCommitFrame("ind-3", 0.7)) mar = "0x0240";
 
 	// EX updates
-	if (frame >= 868) mdr = "0x002B";
-	if (frame >= 950) y = "0x0015";
-	if (frame >= 1034) z = "0x0040";
-	if (frame >= 1114) r1 = "0x0040";
+	if (frame >= stepCommitFrame("ex-1", 0.7)) mdr = "0x002B";
+	if (frame >= stepCommitFrame("ex-2", 0.7)) y = "0x0015";
+	if (frame >= stepCommitFrame("ex-3", 0.7)) z = "0x0040";
+	if (frame >= stepCommitFrame("ex-4", 0.7)) r1 = "0x0040";
 
 	// INT updates
-	if (frame >= 1180) {
-		z = "0x0EFF";
+	if (frame >= stepCommitFrame("int-1", 0.58)) z = "0x0EFF";
+	if (frame >= stepCommitFrame("int-1", 0.72)) {
 		sp = "0x0EFF";
 		mar = "0x0EFF";
 	}
-	if (frame >= 1222) mdr = "0x0104";
-	if (frame >= 1242) stackTopVal = "0x0104 (断点)";
-	if (frame >= 1292) pc = "0x0800";
+	if (frame >= stepCommitFrame("int-2", 0.55)) mdr = "0x0104";
+	if (frame >= stepCommitFrame("int-2", 0.72)) stackTopVal = "0x0104 (断点)";
+	if (frame >= stepCommitFrame("int-3", 0.7)) pc = "0x0800";
 
 	return { pc, mar, mdr, ir, r0, r1, r2, sp, y, z, stackTopVal };
 }
@@ -825,20 +945,46 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 	);
 	const regs = getRegisterSnapshot(frame);
 
-	// Step progress [0, 1]
+	// Step progress [0, 1] and 3-Beat phase resolution
 	const stepDuration = Math.max(1, activeStep.endFrame - activeStep.startFrame);
 	const rawStepT = (frame - activeStep.startFrame) / stepDuration;
 	const stepT = Math.max(0, Math.min(1, rawStepT));
 
-	// Pulse progress along path (moves from 0.12 to 0.86 of step duration)
-	const pulseT = interpolate(stepT, [0.1, 0.86], [0, 1], {
+	const beatPhase: BeatPhase =
+		stepT < BEAT1_END
+			? "explain"
+			: stepT < BEAT2_END
+				? "animate"
+				: "summary";
+
+	const isExplain = beatPhase === "explain";
+	const isAnimate = beatPhase === "animate";
+	const isSummary = beatPhase === "summary";
+	const signalsEngaged = !isExplain; // Signals arm in Beat 1, fully fire in Beat 2 & hold in Beat 3
+
+	// Local progress inside each beat [0, 1]
+	const beat1Progress = interpolate(stepT, [0, BEAT1_END], [0, 1], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+	});
+	const beat2Progress = interpolate(stepT, [BEAT1_END, BEAT2_END], [0, 1], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+	});
+	const beat3Progress = interpolate(stepT, [BEAT2_END, 1], [0, 1], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+	});
+
+	// Data packet ONLY moves during Beat 2 [0.35, 0.75]
+	const pulseT = interpolate(stepT, [BEAT1_END + 0.02, BEAT2_END - 0.02], [0, 1], {
 		extrapolateLeft: "clamp",
 		extrapolateRight: "clamp",
 		easing: easeInOutCubic,
 	});
 	const pulseOpacity = interpolate(
 		stepT,
-		[0.06, 0.14, 0.84, 0.94],
+		[BEAT1_END, BEAT1_END + 0.04, BEAT2_END - 0.03, BEAT2_END + 0.03],
 		[0, 1, 1, 0],
 		{
 			extrapolateLeft: "clamp",
@@ -846,12 +992,15 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 		},
 	);
 
-	// Subtle breathing pulse for active highlights
-	const glowWave = 0.5 + 0.5 * Math.sin((frame / 10) * Math.PI);
+	// Smooth breathing wave for focus halos
+	const glowWave = 0.5 + 0.5 * Math.sin((frame / 11) * Math.PI);
+	const dashOffset = -(frame * 0.9);
 
 	const isUnitActive = (u: UnitId): boolean =>
 		activeStep.activeUnits.includes(u);
 	const hasSignal = (sig: string): boolean => activeStep.signals.includes(sig);
+	const isSignalLive = (sig: string): boolean =>
+		signalsEngaged && hasSignal(sig);
 
 	const getBoxStyle = (
 		u: UnitId,
@@ -862,21 +1011,33 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 		let stroke: string = C.borderStrong;
 		let strokeWidth = 1.6;
 		if (active) {
-			fill = ch.accentBg;
-			stroke = ch.accent;
-			strokeWidth = 2.4;
+			if (isSummary && u === activeStep.targetUnit) {
+				fill = C.emeraldSoft;
+				stroke = C.emerald;
+				strokeWidth = 2.6;
+			} else if (isExplain) {
+				fill = baseFill === C.bg ? "#FFFFFF" : C.card;
+				stroke = ch.accent;
+				strokeWidth = 2.0;
+			} else {
+				fill = ch.accentBg;
+				stroke = ch.accent;
+				strokeWidth = 2.4;
+			}
 		}
 		return { fill, stroke, strokeWidth };
 	};
 
-	const gatePillColor = (active: boolean): { bg: string; fg: string } => {
-		let bg: string = C.cardAlt;
-		let fg: string = C.textMuted;
-		if (active) {
-			bg = ch.accent;
-			fg = "#FFFFFF";
+	const gatePillColor = (
+		sigMatch: boolean,
+	): { bg: string; fg: string; border: string; dashed: boolean } => {
+		if (sigMatch && signalsEngaged) {
+			return { bg: ch.accent, fg: "#FFFFFF", border: ch.accent, dashed: false };
 		}
-		return { bg, fg };
+		if (sigMatch && isExplain) {
+			return { bg: C.amberSoft, fg: C.amberDark, border: C.amber, dashed: true };
+		}
+		return { bg: C.cardAlt, fg: C.textMuted, border: C.border, dashed: false };
 	};
 
 	// Helper to render a tri-state gate tag along a bus tap
@@ -884,10 +1045,10 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 		x: number,
 		y: number,
 		label: string,
-		active: boolean,
+		sigMatch: boolean,
 		w: number = 46,
 	) => {
-		const colors = gatePillColor(active);
+		const colors = gatePillColor(sigMatch);
 		return (
 			<g>
 				<rect
@@ -897,20 +1058,99 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 					height={18}
 					rx={5}
 					fill={colors.bg}
-					stroke={active ? ch.accent : C.border}
-					strokeWidth={active ? 1.4 : 1}
+					stroke={colors.border}
+					strokeWidth={sigMatch ? 1.4 : 1}
+					strokeDasharray={colors.dashed ? "3 2" : undefined}
 				/>
 				<text
 					x={x}
 					y={y + 3.5}
 					textAnchor="middle"
 					fontSize={9.5}
-					fontWeight={active ? 800 : 600}
+					fontWeight={sigMatch ? 800 : 600}
 					fontFamily={FONT_MONO}
 					fill={colors.fg}
 				>
 					{label}
 				</text>
+			</g>
+		);
+	};
+
+	// Helper to render a pulsing dashed focus halo & floating role tag around any UnitId
+	const renderFocusHalo = (
+		u: UnitId,
+		color: string,
+		tagText: string | null,
+		mode: "pulse" | "steady" | "done",
+	) => {
+		const b = UNIT_BOUNDS[u];
+		const pad = mode === "pulse" ? 4.5 + 2.5 * glowWave : 4.5;
+		const opacity =
+			mode === "pulse" ? 0.72 + 0.28 * glowWave : mode === "done" ? 0.95 : 0.48;
+
+		// Compute safe tag coordinates that never overlap neighboring boxes
+		let tx = b.x + b.w / 2;
+		let ty = b.y - 14;
+		if (b.tagPos === "bottom") {
+			tx = b.x + b.w / 2;
+			ty = b.y + b.h + 15;
+		} else if (b.tagPos === "right") {
+			tx = b.x + b.w + 40;
+			ty = b.y + b.h / 2;
+		} else if (b.tagPos === "gpr-top-left") {
+			tx = 486;
+			ty = 24;
+		} else if (b.tagPos === "gpr-top-right") {
+			tx = 648;
+			ty = 24;
+		}
+
+		// Clamp tag horizontally inside SVG canvas
+		const pillW = tagText ? Math.max(54, tagText.length * 10 + 16) : 0;
+		const safeTx = Math.max(pillW / 2 + 8, Math.min(732 - pillW / 2, tx));
+		const safeTy = Math.max(16, Math.min(514, ty));
+
+		return (
+			<g key={`halo-${u}-${mode}-${tagText ?? "none"}`}>
+				<rect
+					x={b.x - pad}
+					y={b.y - pad}
+					width={b.w + pad * 2}
+					height={b.h + pad * 2}
+					rx={b.rx + 4}
+					fill="none"
+					stroke={color}
+					strokeWidth={mode === "pulse" ? 2.6 : mode === "done" ? 2.4 : 1.8}
+					strokeDasharray={mode === "done" ? undefined : "7 4"}
+					strokeDashoffset={mode === "pulse" ? dashOffset : 0}
+					opacity={opacity}
+				/>
+				{tagText && (
+					<g transform={`translate(${safeTx}, ${safeTy})`}>
+						<rect
+							x={-pillW / 2}
+							y={-9}
+							width={pillW}
+							height={18}
+							rx={9}
+							fill={color}
+							stroke="#FFFFFF"
+							strokeWidth={1.4}
+						/>
+						<text
+							x={0}
+							y={3.5}
+							textAnchor="middle"
+							fontSize={9.2}
+							fontWeight={800}
+							fontFamily={FONT_SANS}
+							fill="#FFFFFF"
+						>
+							{tagText}
+						</text>
+					</g>
+				)}
 			</g>
 		);
 	};
@@ -960,8 +1200,124 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 		"IntVec",
 	];
 
-	const busStroke: string = activeStep.busActive ? ch.accent : "#94A3B8";
-	const busRailBg: string = activeStep.busActive ? ch.accentBg : "#F1F5F9";
+	const busLive = activeStep.busActive && signalsEngaged;
+	const busStroke: string = busLive
+		? ch.accent
+		: activeStep.busActive && isExplain
+			? C.amber
+			: "#94A3B8";
+	const busRailBg: string = busLive
+		? ch.accentBg
+		: activeStep.busActive && isExplain
+			? C.amberSoft
+			: "#F1F5F9";
+
+	// Callout banner theme by BeatPhase
+	const calloutTheme = isExplain
+		? {
+				bg: C.amberSoft,
+				border: C.amber,
+				badgeBg: C.amber,
+				badgeText: "📖 先看要点 · 停顿阅读",
+				body: activeStep.explainHint,
+				textColor: C.textPrimary,
+			}
+		: isAnimate
+			? {
+					bg: ch.accentBg,
+					border: ch.accent,
+					badgeBg: ch.accent,
+					badgeText: "⚡ 正在执行 · 信号流动",
+					body: activeStep.actionHint,
+					textColor: C.textPrimary,
+				}
+			: {
+					bg: C.emeraldSoft,
+					border: C.emerald,
+					badgeBg: C.emerald,
+					badgeText: "✓ 本步完成 · 状态确认",
+					body: activeStep.resultSummary,
+					textColor: C.emeraldDark,
+				};
+
+	// Build focus halos for current beat
+	const renderStepFocusHalos = () => {
+		const nodes: React.ReactNode[] = [];
+		const hideRightTags = Boolean(activeStep.showYZConflictNote);
+
+		if (isExplain) {
+			if (activeStep.sourceUnit && activeStep.targetUnit) {
+				if (activeStep.sourceUnit === activeStep.targetUnit) {
+					nodes.push(
+						renderFocusHalo(
+							activeStep.sourceUnit,
+							C.amber,
+							`源/目标: ${UNIT_BOUNDS[activeStep.sourceUnit].shortName}`,
+							"pulse",
+						),
+					);
+				} else {
+					nodes.push(
+						renderFocusHalo(
+							activeStep.sourceUnit,
+							C.amber,
+							`① 源: ${UNIT_BOUNDS[activeStep.sourceUnit].shortName}`,
+							"pulse",
+						),
+					);
+					nodes.push(
+						renderFocusHalo(
+							activeStep.targetUnit,
+							ch.accent,
+							`② 目标: ${UNIT_BOUNDS[activeStep.targetUnit].shortName}`,
+							"pulse",
+						),
+					);
+				}
+				if (activeStep.viaUnits) {
+					for (const vu of activeStep.viaUnits) {
+						nodes.push(renderFocusHalo(vu, ch.accent, null, "steady"));
+					}
+				}
+			} else if (activeStep.focusUnits) {
+				for (const fu of activeStep.focusUnits) {
+					const showTag = !hideRightTags && fu !== "BUS";
+					nodes.push(
+						renderFocusHalo(
+							fu,
+							C.amber,
+							showTag ? `重点: ${UNIT_BOUNDS[fu].shortName}` : null,
+							"pulse",
+						),
+					);
+				}
+			}
+		} else if (isAnimate) {
+			if (activeStep.sourceUnit) {
+				nodes.push(renderFocusHalo(activeStep.sourceUnit, ch.accent, null, "steady"));
+			}
+			if (activeStep.targetUnit && activeStep.targetUnit !== activeStep.sourceUnit) {
+				nodes.push(renderFocusHalo(activeStep.targetUnit, ch.accent, null, "steady"));
+			}
+		} else if (isSummary) {
+			if (activeStep.targetUnit) {
+				nodes.push(
+					renderFocusHalo(
+						activeStep.targetUnit,
+						C.emerald,
+						`✓ ${UNIT_BOUNDS[activeStep.targetUnit].shortName} 已更新`,
+						"done",
+					),
+				);
+			} else if (activeStep.focusUnits) {
+				for (const fu of activeStep.focusUnits) {
+					nodes.push(renderFocusHalo(fu, C.emerald, null, "done"));
+				}
+			}
+		}
+
+		return nodes;
+	};
 
 	return (
 		<AbsoluteFill
@@ -1073,7 +1429,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							color: C.textMuted,
 						}}
 					>
-						{formatTime(frame)} / 00:48
+						{formatTime(frame)} / {formatTime(DURATION_IN_FRAMES)}
 					</span>
 				</div>
 			</div>
@@ -1157,7 +1513,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 					minHeight: 0,
 				}}
 			>
-				{/* ---- LEFT COLUMN: SINGLE-BUS CPU SVG ARCHITECTURE ---- */}
+				{/* ---- LEFT COLUMN: 3-BEAT CALLOUT + SINGLE-BUS CPU SVG ---- */}
 				<div
 					style={{
 						backgroundColor: C.card,
@@ -1168,14 +1524,15 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 						flexDirection: "column",
 						position: "relative",
 						minHeight: 0,
+						gap: 5,
 					}}
 				>
+					{/* Datapath Top Bar */}
 					<div
 						style={{
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "space-between",
-							marginBottom: 4,
 							flexShrink: 0,
 						}}
 					>
@@ -1193,18 +1550,32 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 								style={{
 									padding: "1px 7px",
 									borderRadius: 999,
-									backgroundColor: activeStep.busActive
-										? ch.accentBg
-										: C.cardAlt,
-									color: activeStep.busActive ? ch.accent : C.textMuted,
-									fontSize: 10.5,
-									fontWeight: 700,
+									backgroundColor: isExplain
+										? C.amberBg
+										: isSummary
+											? C.emeraldBg
+											: activeStep.busActive
+												? ch.accentBg
+												: C.cardAlt,
+									color: isExplain
+										? C.amberDark
+										: isSummary
+											? C.emeraldDark
+											: activeStep.busActive
+												? ch.accent
+												: C.textMuted,
+									fontSize: 10.2,
+									fontWeight: 800,
 									fontFamily: FONT_MONO,
 								}}
 							>
-								{activeStep.busActive
-									? "● BUS ACTIVE"
-									: "○ BUS IDLE (主存/内部)"}
+								{isExplain
+									? "⏸ 先读要点"
+									: isSummary
+										? "✓ 状态保持"
+										: activeStep.busActive
+											? "● BUS ACTIVE"
+											: "○ BUS IDLE (主存/内部)"}
 							</span>
 						</div>
 						<span
@@ -1219,12 +1590,160 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 						</span>
 					</div>
 
+					{/* 3-BEAT EXPLAIN-FIRST CALLOUT BANNER */}
+					<div
+						style={{
+							backgroundColor: calloutTheme.bg,
+							border: `1.4px solid ${calloutTheme.border}`,
+							borderLeft: `4px solid ${calloutTheme.border}`,
+							borderRadius: 8,
+							padding: "5px 10px",
+							display: "flex",
+							flexDirection: "column",
+							gap: 4,
+							flexShrink: 0,
+							boxSizing: "border-box",
+						}}
+					>
+						<div
+							style={{
+								display: "flex",
+								alignItems: "center",
+								justifyContent: "space-between",
+								gap: 8,
+							}}
+						>
+							<div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+								<span
+									style={{
+										padding: "1.5px 8px",
+										borderRadius: 999,
+										backgroundColor: calloutTheme.badgeBg,
+										color: "#FFFFFF",
+										fontSize: 10.2,
+										fontWeight: 800,
+										whiteSpace: "nowrap",
+									}}
+								>
+									{calloutTheme.badgeText}
+								</span>
+								<span
+									style={{
+										fontSize: 11,
+										fontWeight: 800,
+										color: C.textSecondary,
+									}}
+								>
+									{activeStep.title}
+								</span>
+							</div>
+
+							{/* 3-Beat Rhythm Progress Indicator */}
+							<div
+								style={{
+									display: "flex",
+									alignItems: "center",
+									gap: 5,
+									flexShrink: 0,
+								}}
+							>
+								{[
+									{
+										id: "b1",
+										label: "1.先读要点",
+										active: isExplain,
+										done: !isExplain,
+										progress: beat1Progress,
+										color: C.amber,
+									},
+									{
+										id: "b2",
+										label: "2.总线执行",
+										active: isAnimate,
+										done: isSummary,
+										progress: beat2Progress,
+										color: ch.accent,
+									},
+									{
+										id: "b3",
+										label: "3.状态确认",
+										active: isSummary,
+										done: false,
+										progress: beat3Progress,
+										color: C.emerald,
+									},
+								].map((b) => (
+									<div
+										key={b.id}
+										style={{
+											display: "flex",
+											flexDirection: "column",
+											gap: 2,
+											width: 66,
+										}}
+									>
+										<span
+											style={{
+												fontSize: 9.2,
+												fontWeight: b.active ? 800 : 600,
+												color: b.active
+													? b.color
+													: b.done
+														? C.emeraldDark
+														: C.textMuted,
+												textAlign: "center",
+												lineHeight: 1,
+											}}
+										>
+											{b.done ? `✓ ${b.label.slice(2)}` : b.label}
+										</span>
+										<div
+											style={{
+												height: 3.5,
+												borderRadius: 999,
+												backgroundColor: "#E2E8F0",
+												overflow: "hidden",
+											}}
+										>
+											<div
+												style={{
+													height: "100%",
+													width: `${Math.round(
+														(b.done ? 1 : b.active ? b.progress : 0) * 100,
+													)}%`,
+													backgroundColor: b.done ? C.emerald : b.color,
+													borderRadius: 999,
+												}}
+											/>
+										</div>
+									</div>
+								))}
+							</div>
+						</div>
+
+						<div
+							style={{
+								fontSize: 12.2,
+								fontWeight: 700,
+								color: calloutTheme.textColor,
+								lineHeight: 1.3,
+								whiteSpace: "nowrap",
+								overflow: "hidden",
+								textOverflow: "ellipsis",
+							}}
+						>
+							{calloutTheme.body}
+						</div>
+					</div>
+
+					{/* SINGLE-BUS DATAPATH SVG DIAGRAM */}
 					<svg
 						viewBox="0 0 740 530"
 						style={{
 							width: "100%",
 							height: "100%",
 							flex: 1,
+							minHeight: 0,
 							display: "block",
 						}}
 					>
@@ -1260,7 +1779,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							</marker>
 						</defs>
 
-						{/* Subtle dotted academic grid */}
+						{/* Subtle academic canvas */}
 						<rect
 							x={4}
 							y={4}
@@ -1283,7 +1802,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							rx={11}
 							fill={busRailBg}
 							stroke={busStroke}
-							strokeWidth={activeStep.busActive ? 2.4 : 1.6}
+							strokeWidth={busLive ? 2.4 : 1.6}
 						/>
 						<line
 							x1={BUS_X - 4}
@@ -1311,7 +1830,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							textAnchor="middle"
 							fontSize={10.5}
 							fontWeight={800}
-							fill={activeStep.busActive ? ch.accent : C.textSecondary}
+							fill={busLive ? ch.accent : C.textSecondary}
 						>
 							单内部总线 (Single Internal Bus)
 						</text>
@@ -1326,12 +1845,12 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={BUS_X - 11}
 							y2={68}
 							stroke={
-								hasSignal("PCout") || hasSignal("PCin")
+								isSignalLive("PCout") || isSignalLive("PCin")
 									? ch.accent
 									: C.borderStrong
 							}
 							strokeWidth={
-								hasSignal("PCout") || hasSignal("PCin") ? 2.6 : 1.6
+								isSignalLive("PCout") || isSignalLive("PCin") ? 2.6 : 1.6
 							}
 						/>
 						{/* MAR <- Bus */}
@@ -1340,8 +1859,8 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={160}
 							x2={BUS_X - 11}
 							y2={160}
-							stroke={hasSignal("MARin") ? ch.accent : C.borderStrong}
-							strokeWidth={hasSignal("MARin") ? 2.6 : 1.6}
+							stroke={isSignalLive("MARin") ? ch.accent : C.borderStrong}
+							strokeWidth={isSignalLive("MARin") ? 2.6 : 1.6}
 						/>
 						{/* MDR <-> Bus */}
 						<line
@@ -1350,12 +1869,12 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={BUS_X - 11}
 							y2={250}
 							stroke={
-								hasSignal("MDRout") || hasSignal("MDRin")
+								isSignalLive("MDRout") || isSignalLive("MDRin")
 									? ch.accent
 									: C.borderStrong
 							}
 							strokeWidth={
-								hasSignal("MDRout") || hasSignal("MDRin") ? 2.6 : 1.6
+								isSignalLive("MDRout") || isSignalLive("MDRin") ? 2.6 : 1.6
 							}
 						/>
 						{/* IR <- Bus */}
@@ -1364,8 +1883,8 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={356}
 							x2={BUS_X - 11}
 							y2={356}
-							stroke={hasSignal("IRin") ? ch.accent : C.borderStrong}
-							strokeWidth={hasSignal("IRin") ? 2.6 : 1.6}
+							stroke={isSignalLive("IRin") ? ch.accent : C.borderStrong}
+							strokeWidth={isSignalLive("IRin") ? 2.6 : 1.6}
 						/>
 						{/* CU -> Bus (Interrupt Vector) */}
 						<line
@@ -1373,9 +1892,9 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={430}
 							x2={BUS_X - 11}
 							y2={430}
-							stroke={hasSignal("IntVec") ? ch.accent : C.border}
-							strokeWidth={hasSignal("IntVec") ? 2.6 : 1.3}
-							strokeDasharray={hasSignal("IntVec") ? undefined : "4 3"}
+							stroke={isSignalLive("IntVec") ? ch.accent : C.border}
+							strokeWidth={isSignalLive("IntVec") ? 2.6 : 1.3}
+							strokeDasharray={isSignalLive("IntVec") ? undefined : "4 3"}
 						/>
 						<text
 							x={244}
@@ -1384,7 +1903,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							fontSize={9}
 							fontWeight={700}
 							fontFamily={FONT_MONO}
-							fill={hasSignal("IntVec") ? ch.accent : C.textMuted}
+							fill={isSignalLive("IntVec") ? ch.accent : C.textMuted}
 						>
 							IntVec (中断向量)
 						</text>
@@ -1396,15 +1915,17 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={152}
 							y2={160}
 							stroke={
-								activeStep.memRead || activeStep.memWrite
+								signalsEngaged && (activeStep.memRead || activeStep.memWrite)
 									? ch.accent
 									: C.borderStrong
 							}
 							strokeWidth={
-								activeStep.memRead || activeStep.memWrite ? 2.6 : 1.6
+								signalsEngaged && (activeStep.memRead || activeStep.memWrite)
+									? 2.6
+									: 1.6
 							}
 							markerEnd={
-								activeStep.memRead || activeStep.memWrite
+								signalsEngaged && (activeStep.memRead || activeStep.memWrite)
 									? "url(#arrowActive)"
 									: "url(#arrowSlate)"
 							}
@@ -1427,12 +1948,14 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={184}
 							y2={250}
 							stroke={
-								activeStep.memRead || activeStep.memWrite
+								signalsEngaged && (activeStep.memRead || activeStep.memWrite)
 									? ch.accent
 									: C.borderStrong
 							}
 							strokeWidth={
-								activeStep.memRead || activeStep.memWrite ? 2.6 : 1.6
+								signalsEngaged && (activeStep.memRead || activeStep.memWrite)
+									? 2.6
+									: 1.6
 							}
 						/>
 						<text
@@ -1453,11 +1976,11 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={156}
 							y2={372}
 							stroke={
-								hasSignal("OP(IR)→CU") ? C.indigo : C.borderStrong
+								isSignalLive("OP(IR)→CU") ? C.indigo : C.borderStrong
 							}
-							strokeWidth={hasSignal("OP(IR)→CU") ? 2.6 : 1.5}
+							strokeWidth={isSignalLive("OP(IR)→CU") ? 2.6 : 1.5}
 							markerEnd={
-								hasSignal("OP(IR)→CU")
+								isSignalLive("OP(IR)→CU")
 									? "url(#arrowActive)"
 									: "url(#arrowSlate)"
 							}
@@ -1468,7 +1991,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							textAnchor="middle"
 							fontSize={8.5}
 							fontWeight={700}
-							fill={hasSignal("OP(IR)→CU") ? C.indigo : C.textMuted}
+							fill={isSignalLive("OP(IR)→CU") ? C.indigo : C.textMuted}
 						>
 							OP
 						</text>
@@ -1480,12 +2003,12 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={420}
 							y2={96}
 							stroke={
-								hasSignal("R1out") || hasSignal("R1in")
+								isSignalLive("R1out") || isSignalLive("R1in")
 									? ch.accent
 									: C.borderStrong
 							}
 							strokeWidth={
-								hasSignal("R1out") || hasSignal("R1in") ? 2.6 : 1.5
+								isSignalLive("R1out") || isSignalLive("R1in") ? 2.6 : 1.5
 							}
 						/>
 						<line
@@ -1493,8 +2016,8 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={126}
 							x2={420}
 							y2={126}
-							stroke={hasSignal("R2out") ? ch.accent : C.borderStrong}
-							strokeWidth={hasSignal("R2out") ? 2.6 : 1.5}
+							stroke={isSignalLive("R2out") ? ch.accent : C.borderStrong}
+							strokeWidth={isSignalLive("R2out") ? 2.6 : 1.5}
 						/>
 						<line
 							x1={BUS_X + 11}
@@ -1502,12 +2025,12 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={420}
 							y2={156}
 							stroke={
-								hasSignal("SPout") || hasSignal("SPin")
+								isSignalLive("SPout") || isSignalLive("SPin")
 									? ch.accent
 									: C.borderStrong
 							}
 							strokeWidth={
-								hasSignal("SPout") || hasSignal("SPin") ? 2.6 : 1.5
+								isSignalLive("SPout") || isSignalLive("SPin") ? 2.6 : 1.5
 							}
 						/>
 
@@ -1517,8 +2040,8 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={236}
 							x2={420}
 							y2={236}
-							stroke={hasSignal("Yin") ? ch.accent : C.borderStrong}
-							strokeWidth={hasSignal("Yin") ? 2.6 : 1.6}
+							stroke={isSignalLive("Yin") ? ch.accent : C.borderStrong}
+							strokeWidth={isSignalLive("Yin") ? 2.6 : 1.6}
 						/>
 
 						{/* Y -> ALU (Input A) */}
@@ -1527,10 +2050,18 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={268}
 							x2={484}
 							y2={310}
-							stroke={isUnitActive("ALU") && isUnitActive("Y") ? ch.accent : C.borderStrong}
-							strokeWidth={isUnitActive("ALU") && isUnitActive("Y") ? 2.6 : 1.8}
+							stroke={
+								signalsEngaged && isUnitActive("ALU") && isUnitActive("Y")
+									? ch.accent
+									: C.borderStrong
+							}
+							strokeWidth={
+								signalsEngaged && isUnitActive("ALU") && isUnitActive("Y")
+									? 2.6
+									: 1.8
+							}
 							markerEnd={
-								isUnitActive("ALU") && isUnitActive("Y")
+								signalsEngaged && isUnitActive("ALU") && isUnitActive("Y")
 									? "url(#arrowActive)"
 									: "url(#arrowSlate)"
 							}
@@ -1553,15 +2084,15 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							x2={450}
 							y2={344}
 							stroke={
-								hasSignal("ALU_ADD") || hasSignal("ALU_DEC")
+								isSignalLive("ALU_ADD") || isSignalLive("ALU_DEC")
 									? ch.accent
 									: C.borderStrong
 							}
 							strokeWidth={
-								hasSignal("ALU_ADD") || hasSignal("ALU_DEC") ? 2.6 : 1.6
+								isSignalLive("ALU_ADD") || isSignalLive("ALU_DEC") ? 2.6 : 1.6
 							}
 							markerEnd={
-								hasSignal("ALU_ADD") || hasSignal("ALU_DEC")
+								isSignalLive("ALU_ADD") || isSignalLive("ALU_DEC")
 									? "url(#arrowActive)"
 									: "url(#arrowSlate)"
 							}
@@ -1574,7 +2105,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							fontWeight={700}
 							fontFamily={FONT_MONO}
 							fill={
-								hasSignal("ALU_ADD") || hasSignal("ALU_DEC")
+								isSignalLive("ALU_ADD") || isSignalLive("ALU_DEC")
 									? ch.accent
 									: C.textMuted
 							}
@@ -1588,10 +2119,10 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={384}
 							x2={528}
 							y2={414}
-							stroke={hasSignal("Zin") ? ch.accent : C.borderStrong}
-							strokeWidth={hasSignal("Zin") ? 2.6 : 1.8}
+							stroke={isSignalLive("Zin") ? ch.accent : C.borderStrong}
+							strokeWidth={isSignalLive("Zin") ? 2.6 : 1.8}
 							markerEnd={
-								hasSignal("Zin")
+								isSignalLive("Zin")
 									? "url(#arrowActive)"
 									: "url(#arrowSlate)"
 							}
@@ -1603,8 +2134,8 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							y1={448}
 							x2={BUS_X + 11}
 							y2={448}
-							stroke={hasSignal("Zout") ? ch.accent : C.borderStrong}
-							strokeWidth={hasSignal("Zout") ? 2.6 : 1.6}
+							stroke={isSignalLive("Zout") ? ch.accent : C.borderStrong}
+							strokeWidth={isSignalLive("Zout") ? 2.6 : 1.6}
 						/>
 
 						{/* ====================================================
@@ -1644,16 +2175,16 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 										fontWeight={700}
 										fontFamily={FONT_MONO}
 										fill={
-											activeStep.memRead
+											signalsEngaged && activeStep.memRead
 												? C.sky
-												: activeStep.memWrite
+												: signalsEngaged && activeStep.memWrite
 													? C.rose
 													: C.textMuted
 										}
 									>
-										{activeStep.memRead
+										{signalsEngaged && activeStep.memRead
 											? "● MemR (读主存)"
-											: activeStep.memWrite
+											: signalsEngaged && activeStep.memWrite
 												? "● MemW (写主存)"
 												: "Main Memory"}
 									</text>
@@ -1665,8 +2196,8 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 										let rowFill: string = "#FFFFFF";
 										let rowStroke: string = C.border;
 										if (isHit) {
-											rowFill = ch.accentBg;
-											rowStroke = ch.accent;
+											rowFill = isExplain ? C.amberSoft : ch.accentBg;
+											rowStroke = isExplain ? C.amber : ch.accent;
 										}
 										return (
 											<g key={row.addr}>
@@ -1686,7 +2217,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 													fontSize={9}
 													fontWeight={800}
 													fontFamily={FONT_MONO}
-													fill={isHit ? ch.accent : C.textMuted}
+													fill={isHit ? rowStroke : C.textMuted}
 												>
 													{row.addr}
 												</text>
@@ -1965,7 +2496,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 										fontWeight={700}
 										fill={C.textSecondary}
 									>
-										当前发出微命令:
+										{isExplain ? "即将发出微命令:" : "当前发出微命令:"}
 									</text>
 									{activeStep.signals.slice(0, 4).map((sig, idx) => {
 										const col = idx % 2;
@@ -1980,7 +2511,10 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 													width={56}
 													height={19}
 													rx={5}
-													fill={ch.accent}
+													fill={isExplain ? C.amberSoft : ch.accent}
+													stroke={isExplain ? C.amber : ch.accent}
+													strokeWidth={1.2}
+													strokeDasharray={isExplain ? "3 2" : undefined}
 												/>
 												<text
 													x={bx + 28}
@@ -1989,7 +2523,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 													fontSize={8.8}
 													fontWeight={800}
 													fontFamily={FONT_MONO}
-													fill="#FFFFFF"
+													fill={isExplain ? C.amberDark : "#FFFFFF"}
 												>
 													{sig}
 												</text>
@@ -2087,8 +2621,16 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 										let rBg: string = "#FFFFFF";
 										let rStroke: string = C.border;
 										if (g.active) {
-											rBg = ch.accentBg;
-											rStroke = ch.accent;
+											rBg = isSummary && activeStep.targetUnit === g.id
+												? C.emeraldSoft
+												: isExplain
+													? C.amberSoft
+													: ch.accentBg;
+											rStroke = isSummary && activeStep.targetUnit === g.id
+												? C.emerald
+												: isExplain
+													? C.amber
+													: ch.accent;
 										}
 										return (
 											<g key={g.id}>
@@ -2108,7 +2650,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 													fontSize={10.5}
 													fontWeight={800}
 													fontFamily={FONT_MONO}
-													fill={g.active ? ch.accent : C.textPrimary}
+													fill={g.active ? rStroke : C.textPrimary}
 												>
 													{g.name}
 												</text>
@@ -2119,7 +2661,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 													fontSize={11.5}
 													fontWeight={800}
 													fontFamily={FONT_MONO}
-													fill={g.active ? ch.accent : C.textPrimary}
+													fill={g.active ? rStroke : C.textPrimary}
 												>
 													{g.val}
 												</text>
@@ -2129,7 +2671,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 													textAnchor="end"
 													fontSize={9.5}
 													fontWeight={700}
-													fill={g.active ? ch.accent : C.textMuted}
+													fill={g.active ? rStroke : C.textMuted}
 												>
 													{g.note}
 												</text>
@@ -2219,9 +2761,13 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 										fontSize={10}
 										fontWeight={800}
 										fontFamily={FONT_MONO}
-										fill={activeStep.aluOp ? ch.accent : C.textMuted}
+										fill={
+											signalsEngaged && activeStep.aluOp
+												? ch.accent
+												: C.textMuted
+										}
 									>
-										{activeStep.aluOp
+										{signalsEngaged && activeStep.aluOp
 											? `OP: ${activeStep.aluOp}`
 											: "无存储组合电路"}
 									</text>
@@ -2314,7 +2860,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 						    CHAPTER 5 SPECIAL CALLOUT: WHY Y & Z ARE MANDATORY
 						    ==================================================== */}
 						{activeStep.showYZConflictNote && (
-							<g opacity={0.75 + 0.25 * glowWave}>
+							<g opacity={0.8 + 0.2 * glowWave}>
 								<rect
 									x={586}
 									y={204}
@@ -2440,18 +2986,26 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 						)}
 
 						{/* ====================================================
-						    ACTIVE DATA FLOW PATH & GLOWING PULSE
+						    PULSING DASHED FOCUS HALOS (BEAT 1 EXPLAIN / BEAT 3 DONE)
+						    ==================================================== */}
+						{renderStepFocusHalos()}
+
+						{/* ====================================================
+						    ACTIVE DATA FLOW PATH & GLOWING PULSE (BEAT 2)
 						    ==================================================== */}
 						{activeStep.pulsePath && activeStep.pulsePath.length >= 2 && (
 							<g>
+								{/* Beat 1 shows dashed route preview; Beat 2 & 3 show solid active trace */}
 								<path
 									d={polylineToPathD(activeStep.pulsePath)}
 									fill="none"
-									stroke={pulseColor}
-									strokeWidth={4}
+									stroke={isExplain ? C.amber : pulseColor}
+									strokeWidth={isExplain ? 2.6 : 4}
 									strokeLinecap="round"
 									strokeLinejoin="round"
-									opacity={0.28}
+									strokeDasharray={isExplain ? "7 5" : undefined}
+									strokeDashoffset={isExplain ? dashOffset : 0}
+									opacity={isExplain ? 0.55 : isSummary ? 0.22 : 0.35}
 								/>
 								{pulsePt && pulseOpacity > 0.01 && (
 									<g opacity={pulseOpacity}>
@@ -2573,9 +3127,17 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 								let rowBorder: string = C.border;
 								let badgeColor: string = C.textMuted;
 								if (isActive) {
-									rowBg = ch.accentBg;
-									rowBorder = ch.accent;
-									badgeColor = ch.accent;
+									rowBg = isExplain
+										? C.amberSoft
+										: isSummary
+											? C.emeraldSoft
+											: ch.accentBg;
+									rowBorder = isExplain
+										? C.amber
+										: isSummary
+											? C.emerald
+											: ch.accent;
+									badgeColor = rowBorder;
 								} else if (isDone) {
 									rowBg = "#F8FAFC";
 									rowBorder = C.border;
@@ -2608,6 +3170,7 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 													display: "flex",
 													alignItems: "center",
 													gap: 6,
+													minWidth: 0,
 												}}
 											>
 												<span
@@ -2617,9 +3180,16 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 														color: badgeColor,
 														width: 14,
 														textAlign: "center",
+														flexShrink: 0,
 													}}
 												>
-													{isActive ? "▶" : isDone ? "✓" : "○"}
+													{isActive
+														? isSummary
+															? "✓"
+															: "▶"
+														: isDone
+															? "✓"
+															: "○"}
 												</span>
 												<span
 													style={{
@@ -2627,8 +3197,9 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 														fontWeight: 800,
 														fontFamily: FONT_MONO,
 														color: isActive
-															? ch.accent
+															? badgeColor
 															: C.textSecondary,
+														whiteSpace: "nowrap",
 													}}
 												>
 													{step.stepTag}
@@ -2639,11 +3210,34 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 														fontWeight: 800,
 														fontFamily: FONT_MONO,
 														color: C.textPrimary,
+														whiteSpace: "nowrap",
+														overflow: "hidden",
+														textOverflow: "ellipsis",
 													}}
 												>
 													{step.rtl}
 												</span>
 											</div>
+											{isActive && (
+												<span
+													style={{
+														padding: "1px 6px",
+														borderRadius: 999,
+														backgroundColor: badgeColor,
+														color: "#FFFFFF",
+														fontSize: 9.2,
+														fontWeight: 800,
+														whiteSpace: "nowrap",
+														flexShrink: 0,
+													}}
+												>
+													{isExplain
+														? "先读"
+														: isAnimate
+															? "执行"
+															: "完成"}
+												</span>
+											)}
 										</div>
 										<div
 											style={{
@@ -2691,13 +3285,15 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 									color: C.textPrimary,
 								}}
 							>
-								当前激活控制信号 (Control Signals)
+								{isExplain
+									? "即将激活控制信号 (Armed)"
+									: "当前激活控制信号 (Control Signals)"}
 							</span>
 							<span
 								style={{
 									fontSize: 10.5,
 									fontWeight: 700,
-									color: ch.accent,
+									color: isExplain ? C.amberDark : ch.accent,
 									fontFamily: FONT_MONO,
 								}}
 							>
@@ -2713,7 +3309,9 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 							}}
 						>
 							{allSignals.map((sig) => {
-								const lit = activeStep.signals.includes(sig);
+								const matched = activeStep.signals.includes(sig);
+								const lit = matched && signalsEngaged;
+								const armed = matched && isExplain;
 								let bg: string = C.bg;
 								let bd: string = C.border;
 								let fg: string = C.textMuted;
@@ -2721,6 +3319,10 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 									bg = ch.accent;
 									bd = ch.accent;
 									fg = "#FFFFFF";
+								} else if (armed) {
+									bg = C.amberSoft;
+									bd = C.amber;
+									fg = C.amberDark;
 								}
 								return (
 									<span
@@ -2729,10 +3331,12 @@ export const CoCpuDatapathLesson: React.FC<CoCpuDatapathLessonProps> = ({
 											padding: "2px 7px",
 											borderRadius: 5,
 											backgroundColor: bg,
-											border: `1px solid ${bd}`,
+											border: armed
+												? `1.2px dashed ${bd}`
+												: `1px solid ${bd}`,
 											color: fg,
 											fontSize: 10.5,
-											fontWeight: lit ? 800 : 600,
+											fontWeight: matched ? 800 : 600,
 											fontFamily: FONT_MONO,
 										}}
 									>

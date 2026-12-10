@@ -11,7 +11,8 @@ import {
 export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1280;
 export const VIDEO_HEIGHT = 720;
-export const DURATION_IN_FRAMES = 1440;
+export const SPEED_SLOWDOWN = 2.5;
+export const DURATION_IN_FRAMES = 3600;
 
 export interface CnTcpCongestionLessonProps extends Record<string, unknown> {
 	lessonTitle?: string;
@@ -77,7 +78,7 @@ const easeOutCubic = Easing.out(Easing.cubic);
 const easeInOutCubic = Easing.inOut(Easing.cubic);
 
 // ============================================================================
-// 5 CHAPTERS — 1440 FRAMES TOTAL (48.0s @ 30fps)
+// 5 CHAPTERS — 3600 FRAMES TOTAL (120.0s @ 30fps, 2.5x 舒缓节奏)
 // ============================================================================
 export const CHAPTERS: ChapterMeta[] = [
 	{
@@ -85,7 +86,7 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "01",
 		label: "01 发送窗口与四阶段总览",
 		frame: 0,
-		duration: 240,
+		duration: 600,
 		description:
 			"发送窗口 swnd = min(rwnd, cwnd)：流量控制由接收方决定，拥塞控制由网络全局负载决定，完整经历四阶段",
 		accent: C.indigo,
@@ -98,8 +99,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "slow-start",
 		num: "02",
 		label: "02 慢开始（指数翻倍）",
-		frame: 240,
-		duration: 270,
+		frame: 600,
+		duration: 675,
 		description:
 			"初始 cwnd = 1 MSS，每收到 1 个 ACK 使 cwnd + 1 ⇒ 每经过 1 个 RTT 翻倍（1→2→4→8→16）直至触及 ssthresh",
 		accent: C.indigo,
@@ -112,8 +113,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "congestion-avoidance",
 		num: "03",
 		label: "03 拥塞避免（线性 +1）",
-		frame: 510,
-		duration: 270,
+		frame: 1275,
+		duration: 675,
 		description:
 			"cwnd ≥ ssthresh 后进入拥塞避免：每经过 1 个 RTT 仅线性增长 +1 MSS（16→17→…→24），按加法增大探测极限",
 		accent: C.sky,
@@ -126,8 +127,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "timeout-vs-fast-recovery",
 		num: "04",
 		label: "04 超时重传 vs 3冗余ACK快恢复",
-		frame: 780,
-		duration: 360,
+		frame: 1950,
+		duration: 900,
 		description:
 			"超时：ssthresh=cwnd/2, cwnd=1（二次慢开始 8→12 封顶）；3冗余ACK：Reno 直接 cwnd=ssthresh=8，Tahoe 跌回 1",
 		accent: C.emerald,
@@ -140,8 +141,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "exam-summary",
 		num: "05",
 		label: "05 408 经典计算题与公式总结",
-		frame: 1140,
-		duration: 300,
+		frame: 2850,
+		duration: 750,
 		description:
 			"串联 0..24 轮完整王道 408 轨迹，拆解经典计算题步进推导与四大高频考场陷阱",
 		accent: C.amber,
@@ -721,8 +722,8 @@ const TcpCongestionChart: React.FC<{
 				strokeDasharray="6 4"
 			/>
 			<rect
-				x={xOf(0.4)}
-				y={yOf(16) - 18}
+				x={xOf(0.25)}
+				y={yOf(16) + 5}
 				width={86}
 				height={15}
 				rx={4}
@@ -731,8 +732,8 @@ const TcpCongestionChart: React.FC<{
 				strokeWidth={1}
 			/>
 			<text
-				x={xOf(0.4) + 43}
-				y={yOf(16) - 7}
+				x={xOf(0.25) + 43}
+				y={yOf(16) + 16}
 				textAnchor="middle"
 				fontSize={9.5}
 				fontWeight={800}
@@ -766,7 +767,7 @@ const TcpCongestionChart: React.FC<{
 					/>
 					<rect
 						x={xOf(12.3)}
-						y={yOf(12) - 18}
+						y={yOf(12) + 5}
 						width={86}
 						height={15}
 						rx={4}
@@ -776,7 +777,7 @@ const TcpCongestionChart: React.FC<{
 					/>
 					<text
 						x={xOf(12.3) + 43}
-						y={yOf(12) - 7}
+						y={yOf(12) + 16}
 						textAnchor="middle"
 						fontSize={9.5}
 						fontWeight={800}
@@ -2125,6 +2126,7 @@ export const CnTcpCongestionLesson: React.FC<CnTcpCongestionLessonProps> = ({
 	}
 	const chapter = CHAPTERS[chapterIdx];
 	const localFrame = Math.max(0, frame - chapter.frame);
+	const scaledLocalFrame = localFrame / SPEED_SLOWDOWN;
 	const overallProgress = Math.min(1, frame / DURATION_IN_FRAMES);
 
 	// Smooth chapter transition fade
@@ -2333,15 +2335,15 @@ export const CnTcpCongestionLesson: React.FC<CnTcpCongestionLessonProps> = ({
 					minHeight: 0,
 				}}
 			>
-				{chapterIdx === 0 && <Chapter01Overview localFrame={localFrame} />}
-				{chapterIdx === 1 && <Chapter02SlowStart localFrame={localFrame} />}
+				{chapterIdx === 0 && <Chapter01Overview localFrame={scaledLocalFrame} />}
+				{chapterIdx === 1 && <Chapter02SlowStart localFrame={scaledLocalFrame} />}
 				{chapterIdx === 2 && (
-					<Chapter03CongestionAvoidance localFrame={localFrame} />
+					<Chapter03CongestionAvoidance localFrame={scaledLocalFrame} />
 				)}
 				{chapterIdx === 3 && (
-					<Chapter04TimeoutVsFastRecovery localFrame={localFrame} />
+					<Chapter04TimeoutVsFastRecovery localFrame={scaledLocalFrame} />
 				)}
-				{chapterIdx === 4 && <Chapter05ExamSummary localFrame={localFrame} />}
+				{chapterIdx === 4 && <Chapter05ExamSummary localFrame={scaledLocalFrame} />}
 			</div>
 
 			{/* BAND 4: BOTTOM 408 MNEMONIC FOOTER (44px) */}
