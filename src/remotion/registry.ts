@@ -292,6 +292,51 @@ export const REMOTION_REGISTRY = {
 		],
 		loader: () => import("./compositions/OsBankerDeadlockLesson"),
 	},
+	"quick-sort-ops": {
+		id: "quick-sort-ops",
+		title: "408 快速排序全解（挖坑双指针 · 实时代码高亮 · 递归树）",
+		subtitle: "数组 [49, 38, 65, 97, 76, 13, 27] 数组格子与弧线飞行搬运同步演示：双指针交替填坑、13 行代码逐行高亮与递归树演进",
+		badge: "408 内部排序",
+		stageBg: "#FFFFFF",
+		stageAccent: "#8B7CF6",
+		durationInFrames: 1380,
+		fps: 30,
+		width: 1280,
+		height: 720,
+		defaultProps: {
+			lessonTitle: "快速排序全解（挖坑双指针 · 实时代码高亮 · 递归树）",
+		},
+		chapters: [
+			{ label: "01 思路与代码", frame: 0, description: "选枢轴 pivot 挖坑、双指针交替填坑与 13 行标准代码总览" },
+			{ label: "02 第一趟 Partition", frame: 140, description: "A[0..6] 以 pivot=49 逐行执行双指针填坑，确定 pos=3" },
+			{ label: "03 左右子区间递归", frame: 780, description: "左子区间 [0..2] (pivot=27) 与右子区间 [4..6] (pivot=76) 划分" },
+			{ label: "04 递归树与考点", frame: 1170, description: "3 层平衡递归树与时间/空间复杂度、稳定性 408 考点复盘" },
+		],
+		loader: () => import("./compositions/QuickSortLesson"),
+	},
+	"os-disk-scheduling": {
+		id: "os-disk-scheduling",
+		title: "408 操作系统 磁盘调度算法全解（SCAN · LOOK · C-SCAN · C-LOOK）",
+		subtitle: "磁道 0–199、初始磁头 53→ 统一样例：对比到端折返 vs 极值即返、双向服务 vs 单向循环空扫及平均寻道长度",
+		badge: "408 操作系统",
+		stageBg: "#FFFFFF",
+		stageAccent: "#8B7CF6",
+		durationInFrames: 1500,
+		fps: 30,
+		width: 1280,
+		height: 720,
+		defaultProps: {
+			lessonTitle: "磁盘调度算法全解（SCAN · LOOK · C-SCAN · C-LOOK）",
+		},
+		chapters: [
+			{ label: "01 概览与分类", frame: 0, description: "磁道请求队列与四个扫描类算法 2×2 分类矩阵" },
+			{ label: "02 SCAN 电梯", frame: 150, description: "双向扫描到物理端点 199 折返（总寻道 331，平均 41.38）" },
+			{ label: "03 LOOK 局部", frame: 450, description: "到达最大请求 183 立即折返，省去端到端空跑（总寻道 299，平均 37.38）" },
+			{ label: "04 C-SCAN 循环", frame: 750, description: "单向服务至 199 后空扫回 0 再同向继续（总寻道 382，平均 47.75）" },
+			{ label: "05 C-LOOK 与对比", frame: 1050, description: "183 直接空扫回最小请求 14（总寻道 322）及四算法 408 终极对照" },
+		],
+		loader: () => import("./compositions/OsDiskSchedulingLesson"),
+	},
 } satisfies Record<string, RemotionRegistryEntry<any>>;
 
 export type RemotionCompositionId = keyof typeof REMOTION_REGISTRY;
