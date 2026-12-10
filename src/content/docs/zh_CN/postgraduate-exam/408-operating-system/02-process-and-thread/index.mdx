@@ -2,7 +2,7 @@
 title: "第二章：进程与线程"
 sidebar_position: 2
 published: 2026-12-07
-description: "408 考研操作系统第二章：死锁概念、银行家算法四表与安全性检查、资源分配图与死锁定理图化简全流程"
+description: "408 考研操作系统第二章：银行家算法与死锁定理、CPU 调度算法甘特图对比（FCFS/SJF/SRTF/RR/MLFQ）以及 PV 操作经典同步问题"
 tags: ["操作系统", "408考研"]
 draft: false
 ---
@@ -25,3 +25,11 @@ import RemotionVideo from "../../../../../../components/RemotionVideo.astro";
    - **画图规则**：**资源框 $\to$ 进程圆**为**已分配边**（绿弧），**进程圆 $\to$ 资源框**为**请求边**（红弧）；
    - **环路判定**：无环 $\Rightarrow$ 一定不死锁；**单实例有环 $\Leftrightarrow$ 死锁**；**多实例有环只是必要条件**，未必死锁；
    - **死锁定理（充要条件）**：不断消去所有请求都能满足的**非阻塞进程**及其全部关联边并释放资源，**系统死锁 $\Leftrightarrow$ 资源分配图不可完全化简**。
+
+## 02. CPU 调度算法对比：FCFS · SJF · SRTF · RR · 多级反馈队列
+
+<RemotionVideo id="os-cpu-scheduling" />
+
+## 03. PV 操作与经典同步：生产者-消费者 & 读者-写者
+
+<RemotionVideo id="os-pv-sync" />

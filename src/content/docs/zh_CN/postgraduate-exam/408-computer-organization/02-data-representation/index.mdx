@@ -29,3 +29,7 @@ import RemotionVideo from "../../../../../../components/RemotionVideo.astro";
    - **无符号 / 原码一位乘**：最低位 $Q_0$ 控制是否 $+M$，随后 $[C \mid P \mid Q]$ 整体**逻辑右移** 1 位；原码乘末步单独异或符号位 $S = X_s \oplus Y_s$；
    - **补码一位乘（Booth 算法）**：根据 $(Q_0, Q_{-1})$ 判断操作（`10` 减 $X$、`01` 加 $X$、`00/11` 不加减），算术右移高位**复制符号位 $P_7$**；
    - **恢复余数除法**：$[R \mid Q]$ 左移 1 位后试减除数 $M$，非负上商 `1`、负则上商 `0` 并 $+M$ 恢复；有符号 `int` 商符号为 $X_s \oplus Y_s$，**余数符号随被除数 $X_s$**。
+
+## 02. IEEE 754 浮点数表示与加减运算全流程
+
+<RemotionVideo id="co-ieee754-float" />
