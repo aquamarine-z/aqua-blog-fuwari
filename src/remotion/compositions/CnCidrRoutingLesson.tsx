@@ -11,7 +11,7 @@ import {
 export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1280;
 export const VIDEO_HEIGHT = 720;
-export const DURATION_IN_FRAMES = 1440;
+export const DURATION_IN_FRAMES = 1860;
 
 export interface CnCidrRoutingLessonProps extends Record<string, unknown> {
 	lessonTitle?: string;
@@ -35,7 +35,7 @@ export const CHAPTERS: ChapterMeta[] = [
 			"408 CIDR 基础 · 总 IP 数 = 2^(32-n)，可用主机数 = 2^(32-n) - 2（减全 0 网络号与全 1 广播地址）",
 	},
 	{
-		label: "02 定长/变长子网划分（VLSM 草稿纸笔算）",
+		label: "02 VLSM 草稿纸划位笔算",
 		frame: 330,
 		duration: 390,
 		description: "192.168.1.0/24 考场草稿纸划位笔算：降序定 h → 8 位标尺划竖线 → 步长累加得 /25 /26 /27",
@@ -43,16 +43,24 @@ export const CHAPTERS: ChapterMeta[] = [
 			"408 VLSM 草稿纸铁律 · 先按主机数从大到小定 h，再按 128·64·32·16·8·4·2·1 划竖线、步长顺次累加",
 	},
 	{
-		label: "03 路由聚合（超网求最长公共前缀）",
+		label: "03 VLSM 堵水流法（二叉树封口）",
 		frame: 720,
+		duration: 420,
+		description: "考场防重叠神技：把 /24 当总水源向下分 0/1 支流，分出去的节点直接「堵口封死」，活水沿未封支路继续分叉",
+		mnemonic:
+			"408 堵水流法口诀 · 左0右1逐层减半，分完立刻封死水口（绝不重叠），从根到叶读 0/1 路径补 0 即得网络号",
+	},
+	{
+		label: "04 路由聚合（超网求最长公共前缀）",
+		frame: 1140,
 		duration: 360,
 		description: "206.1.0.0/17 + .128.0/17 → /16，以及 172.16.4~7.0/24 → 172.16.4.0/22 二进制公共前缀",
 		mnemonic:
 			"408 路由聚合 · 将变化字节展开为 8 位二进制，找最长公共前缀位数 n，主机位全置 0 得超网",
 	},
 	{
-		label: "04 最长前缀匹配查表与 408 考点",
-		frame: 1080,
+		label: "05 最长前缀匹配查表与 408 考点",
+		frame: 1500,
 		duration: 360,
 		description: "目的 IP 192.168.1.135 逐条按位与查表：匹配 /0、/24、/25、/26（胜出）并排除 /26(.192)",
 		mnemonic:
@@ -1186,7 +1194,549 @@ const VlsmSplitVisualizer: React.FC<{
 };
 
 // ============================================================================
-// SUB-VISUAL 3: ROUTE AGGREGATION BINARY PREFIX MATCHER (CHAPTER 3)
+// SUB-VISUAL 2B: VLSM WATER-FLOW PLUGGING TREE ("堵水流法", CHAPTER 3)
+// ============================================================================
+const VlsmWaterFlowTreeVisualizer: React.FC<{
+	localFrame: number;
+	fps: number;
+}> = ({ localFrame, fps }) => {
+	// Staged water flow & valve plugging:
+	// 0..35: Root water source 192.168.1.0/24 (256 IP)
+	// 35..135: Split 1 -> Left 0 plugged for Dept A (.0/25); Right 1 live water flows to .128/25
+	// 135..235: Split 2 -> Left 10 plugged for Dept B (.128/26); Right 11 live water flows to .192/26
+	// 235..420: Split 3 -> Left 110 plugged for Dept C (.192/27); Right 111 stays open (.224/27)
+	const p1 = spring({
+		frame: localFrame - 35,
+		fps,
+		config: { damping: 16, stiffness: 120 },
+	});
+	const plug1 = spring({
+		frame: localFrame - 75,
+		fps,
+		config: { damping: 14, stiffness: 150 },
+	});
+	const p2 = spring({
+		frame: localFrame - 135,
+		fps,
+		config: { damping: 16, stiffness: 120 },
+	});
+	const plug2 = spring({
+		frame: localFrame - 175,
+		fps,
+		config: { damping: 14, stiffness: 150 },
+	});
+	const p3 = spring({
+		frame: localFrame - 235,
+		fps,
+		config: { damping: 16, stiffness: 120 },
+	});
+	const plug3 = spring({
+		frame: localFrame - 275,
+		fps,
+		config: { damping: 14, stiffness: 150 },
+	});
+
+	// Continuous animated water flow dash offset along live branches
+	const flowOffset = -(localFrame * 1.6);
+	const W = 728;
+	const H = 368;
+
+	const renderEdgePill = (cx: number, cy: number, text: string, color: string, bg: string) => (
+		<g>
+			<rect
+				x={cx - 14}
+				y={cy - 10}
+				width={28}
+				height={20}
+				rx={6}
+				fill={bg}
+				stroke={color}
+				strokeWidth={1.5}
+			/>
+			<text
+				x={cx}
+				y={cy + 4}
+				textAnchor="middle"
+				fontFamily={FONT_MONO}
+				fontSize={11.5}
+				fontWeight={900}
+				fill={color}
+			>
+				{text}
+			</text>
+		</g>
+	);
+
+	const renderPlugBadge = (cx: number, cy: number, prog: number) => {
+		if (prog <= 0.02) return null;
+		const ty = interpolate(prog, [0, 1], [-6, 0]);
+		return (
+			<g opacity={prog} transform={`translate(0, ${ty})`}>
+				<rect
+					x={cx - 46}
+					y={cy - 9}
+					width={92}
+					height={18}
+					rx={9}
+					fill={THEME.rose}
+				/>
+				<text
+					x={cx}
+					y={cy + 3.5}
+					textAnchor="middle"
+					fontFamily={FONT_SANS}
+					fontSize={9.5}
+					fontWeight={800}
+					fill="#FFFFFF"
+				>
+					⛔ 已分配堵口
+				</text>
+			</g>
+		);
+	};
+
+	return (
+		<div style={{ display: "flex", flexDirection: "column", gap: 8, height: "100%" }}>
+			{/* Top legend strip */}
+			<div
+				style={{
+					background: "#FFFFFF",
+					border: `1px solid ${THEME.border}`,
+					borderRadius: 10,
+					padding: "7px 12px",
+					display: "flex",
+					alignItems: "center",
+					justifyContent: "space-between",
+					gap: 8,
+				}}
+			>
+				<span style={{ fontSize: 11.8, fontWeight: 800, color: THEME.ink }}>
+					草稿纸二叉树「堵水流法」：水流每次 0/1 减半分叉，分配出去立刻堵死水口！
+				</span>
+				<div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+					<span
+						style={{
+							fontSize: 10.5,
+							fontWeight: 800,
+							color: THEME.sky,
+							background: THEME.skyBg,
+							border: `1px solid ${THEME.skyBorder}`,
+							borderRadius: 6,
+							padding: "1.5px 7px",
+						}}
+					>
+						💧 活水继续分叉
+					</span>
+					<span
+						style={{
+							fontSize: 10.5,
+							fontWeight: 800,
+							color: THEME.rose,
+							background: THEME.roseBg,
+							border: `1px solid ${THEME.roseBorder}`,
+							borderRadius: 6,
+							padding: "1.5px 7px",
+						}}
+					>
+						⛔ 堵口禁止再分
+					</span>
+				</div>
+			</div>
+
+			{/* Main Water-Flow Binary Tree SVG */}
+			<div
+				style={{
+					flex: 1,
+					background: "#FFFFFF",
+					border: `1px solid ${THEME.border}`,
+					borderRadius: 10,
+					padding: "4px 6px",
+					minHeight: 0,
+				}}
+			>
+				<svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
+					{/* Root Water Source Node */}
+					<rect
+						x={234}
+						y={10}
+						width={260}
+						height={48}
+						rx={10}
+						fill={THEME.skyBg}
+						stroke={THEME.sky}
+						strokeWidth={2}
+					/>
+					<text
+						x={364}
+						y={30}
+						textAnchor="middle"
+						fontFamily={FONT_MONO}
+						fontSize={13.5}
+						fontWeight={900}
+						fill={THEME.sky}
+					>
+						💧 总水源 192.168.1.0/24
+					</text>
+					<text
+						x={364}
+						y={48}
+						textAnchor="middle"
+						fontFamily={FONT_SANS}
+						fontSize={10.5}
+						fontWeight={700}
+						fill={THEME.text}
+					>
+						总水量 256 IP · 向下分叉：左 0 / 右 1 各 128 IP
+					</text>
+
+					{/* LEVEL 1: Root -> Dept A (0) & .128/25 (1) */}
+					{p1 > 0.02 && (
+						<g opacity={p1}>
+							{/* Left branch to Dept A */}
+							<path
+								d="M 304 58 C 260 76, 200 80, 166 102"
+								stroke={THEME.indigo}
+								strokeWidth={2.6}
+								fill="none"
+							/>
+							{renderEdgePill(228, 79, "0", THEME.indigo, THEME.indigoBg)}
+
+							{/* Right live water branch to .128/25 */}
+							<path
+								d="M 424 58 C 468 76, 502 80, 526 102"
+								stroke={THEME.skyBorder}
+								strokeWidth={5}
+								fill="none"
+							/>
+							<path
+								d="M 424 58 C 468 76, 502 80, 526 102"
+								stroke={THEME.sky}
+								strokeWidth={2.6}
+								strokeDasharray="7 5"
+								strokeDashoffset={flowOffset}
+								fill="none"
+							/>
+							{renderEdgePill(482, 79, "1", THEME.sky, THEME.skyBg)}
+
+							{/* Dept A Leaf (Plugged) */}
+							<rect
+								x={56}
+								y={102}
+								width={220}
+								height={58}
+								rx={10}
+								fill={THEME.indigoBg}
+								stroke={THEME.indigo}
+								strokeWidth={2}
+							/>
+							<text
+								x={166}
+								y={122}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={13}
+								fontWeight={900}
+								fill={THEME.indigo}
+							>
+								Dept A · 路径 0 → .0/25
+							</text>
+							<text
+								x={166}
+								y={139}
+								textAnchor="middle"
+								fontFamily={FONT_SANS}
+								fontSize={10.5}
+								fontWeight={700}
+								fill={THEME.text}
+							>
+								128 IP（需 100 台 ≤ 126）· 广播 .127
+							</text>
+							<text
+								x={166}
+								y={149}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={9.5}
+								fontWeight={700}
+								fill={THEME.indigo}
+							>
+								前缀 0 → 00000000 = .0
+							</text>
+							{renderPlugBadge(166, 168, plug1)}
+
+							{/* Right Half Live Water Intermediate */}
+							<rect
+								x={424}
+								y={102}
+								width={204}
+								height={48}
+								rx={10}
+								fill="#FFFFFF"
+								stroke={THEME.sky}
+								strokeWidth={1.8}
+							/>
+							<text
+								x={526}
+								y={122}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={12.8}
+								fontWeight={800}
+								fill={THEME.ink}
+							>
+								💧 192.168.1.128/25
+							</text>
+							<text
+								x={526}
+								y={139}
+								textAnchor="middle"
+								fontFamily={FONT_SANS}
+								fontSize={10.2}
+								fontWeight={700}
+								fill={THEME.sky}
+							>
+								剩余活水 128 IP · 继续 0/1 分叉
+							</text>
+						</g>
+					)}
+
+					{/* LEVEL 2: .128/25 -> Dept B (10) & .192/26 (11) */}
+					{p2 > 0.02 && (
+						<g opacity={p2}>
+							<path
+								d="M 476 150 C 436 168, 368 172, 326 196"
+								stroke={THEME.sky}
+								strokeWidth={2.6}
+								fill="none"
+							/>
+							{renderEdgePill(396, 173, "0", THEME.sky, THEME.skyBg)}
+
+							<path
+								d="M 566 150 C 590 168, 602 174, 610 196"
+								stroke={THEME.skyBorder}
+								strokeWidth={5}
+								fill="none"
+							/>
+							<path
+								d="M 566 150 C 590 168, 602 174, 610 196"
+								stroke={THEME.sky}
+								strokeWidth={2.6}
+								strokeDasharray="7 5"
+								strokeDashoffset={flowOffset}
+								fill="none"
+							/>
+							{renderEdgePill(594, 173, "1", THEME.sky, THEME.skyBg)}
+
+							{/* Dept B Leaf (Plugged) */}
+							<rect
+								x={216}
+								y={196}
+								width={220}
+								height={58}
+								rx={10}
+								fill={THEME.skyBg}
+								stroke={THEME.sky}
+								strokeWidth={2}
+							/>
+							<text
+								x={326}
+								y={216}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={13}
+								fontWeight={900}
+								fill={THEME.sky}
+							>
+								Dept B · 路径 10 → .128/26
+							</text>
+							<text
+								x={326}
+								y={233}
+								textAnchor="middle"
+								fontFamily={FONT_SANS}
+								fontSize={10.5}
+								fontWeight={700}
+								fill={THEME.text}
+							>
+								64 IP（需 50 台 ≤ 62）· 广播 .191
+							</text>
+							<text
+								x={326}
+								y={243}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={9.5}
+								fontWeight={700}
+								fill={THEME.sky}
+							>
+								前缀 10 → 10000000 = .128
+							</text>
+							{renderPlugBadge(326, 262, plug2)}
+
+							{/* Right Quarter Live Water Intermediate */}
+							<rect
+								x={516}
+								y={196}
+								width={188}
+								height={48}
+								rx={10}
+								fill="#FFFFFF"
+								stroke={THEME.sky}
+								strokeWidth={1.8}
+							/>
+							<text
+								x={610}
+								y={216}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={12.5}
+								fontWeight={800}
+								fill={THEME.ink}
+							>
+								💧 192.168.1.192/26
+							</text>
+							<text
+								x={610}
+								y={233}
+								textAnchor="middle"
+								fontFamily={FONT_SANS}
+								fontSize={10}
+								fontWeight={700}
+								fill={THEME.sky}
+							>
+								剩余活水 64 IP · 继续 0/1 分叉
+							</text>
+						</g>
+					)}
+
+					{/* LEVEL 3: .192/26 -> Dept C (110) & Remaining Live Water (111) */}
+					{p3 > 0.02 && (
+						<g opacity={p3}>
+							<path
+								d="M 566 244 C 520 264, 466 268, 434 292"
+								stroke={THEME.emerald}
+								strokeWidth={2.6}
+								fill="none"
+							/>
+							{renderEdgePill(494, 268, "0", THEME.emerald, THEME.emeraldBg)}
+
+							<path
+								d="M 636 244 L 636 292"
+								stroke={THEME.skyBorder}
+								strokeWidth={5}
+								fill="none"
+							/>
+							<path
+								d="M 636 244 L 636 292"
+								stroke={THEME.sky}
+								strokeWidth={2.6}
+								strokeDasharray="7 5"
+								strokeDashoffset={flowOffset}
+								fill="none"
+							/>
+							{renderEdgePill(636, 268, "1", THEME.sky, THEME.skyBg)}
+
+							{/* Dept C Leaf (Plugged) */}
+							<rect
+								x={324}
+								y={292}
+								width={220}
+								height={58}
+								rx={10}
+								fill={THEME.emeraldBg}
+								stroke={THEME.emerald}
+								strokeWidth={2}
+							/>
+							<text
+								x={434}
+								y={312}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={12.8}
+								fontWeight={900}
+								fill={THEME.emerald}
+							>
+								Dept C · 路径 110 → .192/27
+							</text>
+							<text
+								x={434}
+								y={329}
+								textAnchor="middle"
+								fontFamily={FONT_SANS}
+								fontSize={10.5}
+								fontWeight={700}
+								fill={THEME.text}
+							>
+								32 IP（需 25 台 ≤ 30）· 广播 .223
+							</text>
+							<text
+								x={434}
+								y={339}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={9.5}
+								fontWeight={700}
+								fill={THEME.emerald}
+							>
+								前缀 110 → 11000000 = .192
+							</text>
+							{renderPlugBadge(434, 358, plug3)}
+
+							{/* Remaining Open Live Water Leaf */}
+							<rect
+								x={558}
+								y={292}
+								width={156}
+								height={58}
+								rx={10}
+								fill={THEME.skyBg}
+								stroke={THEME.sky}
+								strokeWidth={1.8}
+								strokeDasharray="5 3"
+							/>
+							<text
+								x={636}
+								y={313}
+								textAnchor="middle"
+								fontFamily={FONT_MONO}
+								fontSize={12}
+								fontWeight={900}
+								fill={THEME.sky}
+							>
+								💧 活水 .224/27
+							</text>
+							<text
+								x={636}
+								y={330}
+								textAnchor="middle"
+								fontFamily={FONT_SANS}
+								fontSize={10}
+								fontWeight={700}
+								fill={THEME.text}
+							>
+								路径 111 · 保留 32 IP
+							</text>
+							<text
+								x={636}
+								y={344}
+								textAnchor="middle"
+								fontFamily={FONT_SANS}
+								fontSize={9.5}
+								fontWeight={700}
+								fill={THEME.sky}
+							>
+								未封口 · 后续可继续分
+							</text>
+						</g>
+					)}
+				</svg>
+			</div>
+		</div>
+	);
+};
+
+// ============================================================================
+// SUB-VISUAL 3: ROUTE AGGREGATION BINARY PREFIX MATCHER (CHAPTER 4)
 // ============================================================================
 interface AggCase {
 	title: string;
@@ -1931,6 +2481,11 @@ export const CnCidrRoutingLesson: React.FC<CnCidrRoutingLessonProps> = ({
 		leftBadgeColor = THEME.sky;
 		leftBadgeBg = THEME.skyBg;
 	} else if (chapterIdx === 2) {
+		leftTitle = "VLSM 堵水流法（二叉树 0/1 分叉 + 分配即封口）";
+		leftBadge = "💧 活水分叉 · ⛔ 封口防重叠";
+		leftBadgeColor = THEME.sky;
+		leftBadgeBg = THEME.skyBg;
+	} else if (chapterIdx === 3) {
 		leftTitle = "路由聚合 (Supernetting) 二进制公共前缀对齐";
 		leftBadge = ch3IsCase2 ? "4×/24 → /22" : "2×/17 → /16";
 		leftBadgeColor = THEME.emerald;
@@ -2156,13 +2711,16 @@ export const CnCidrRoutingLesson: React.FC<CnCidrRoutingLessonProps> = ({
 							<VlsmSplitVisualizer localFrame={localFrame} fps={fps} />
 						)}
 						{chapterIdx === 2 && (
+							<VlsmWaterFlowTreeVisualizer localFrame={localFrame} fps={fps} />
+						)}
+						{chapterIdx === 3 && (
 							<RouteAggregationVisualizer
 								aggCase={activeAggCase}
 								phaseFrame={ch3PhaseFrame}
 								fps={fps}
 							/>
 						)}
-						{chapterIdx === 3 && (
+						{chapterIdx === 4 && (
 							<LpmRoutingScanner localFrame={localFrame} fps={fps} />
 						)}
 					</div>
@@ -2492,8 +3050,164 @@ export const CnCidrRoutingLesson: React.FC<CnCidrRoutingLessonProps> = ({
 						</>
 					)}
 
-					{/* CHAPTER 3 RIGHT PANEL */}
+					{/* CHAPTER 3 RIGHT PANEL: WATER-FLOW PLUGGING TREE */}
 					{chapterIdx === 2 && (
+						<>
+							<div
+								style={{
+									background: THEME.card,
+									border: `1px solid ${THEME.border}`,
+									borderRadius: 11,
+									padding: "11px 13px",
+									display: "flex",
+									flexDirection: "column",
+									gap: 8,
+								}}
+							>
+								<div
+									style={{
+										display: "flex",
+										justifyContent: "space-between",
+										alignItems: "center",
+									}}
+								>
+									<span style={{ fontSize: 13, fontWeight: 800, color: THEME.ink }}>
+										堵水流法 · 根→叶路径对照表
+									</span>
+									<span
+										style={{
+											fontFamily: FONT_MONO,
+											fontSize: 10.5,
+											fontWeight: 800,
+											color: THEME.sky,
+										}}
+									>
+										前缀码思想
+									</span>
+								</div>
+
+								<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+									{[
+										{
+											name: "Dept A",
+											path: "0",
+											bin: "0 0000000",
+											cidr: ".0/25",
+											status: "⛔ 封口",
+											color: THEME.indigo,
+											bg: THEME.indigoBg,
+											border: THEME.indigoBorder,
+										},
+										{
+											name: "Dept B",
+											path: "10",
+											bin: "10 000000",
+											cidr: ".128/26",
+											status: "⛔ 封口",
+											color: THEME.sky,
+											bg: THEME.skyBg,
+											border: THEME.skyBorder,
+										},
+										{
+											name: "Dept C",
+											path: "110",
+											bin: "110 00000",
+											cidr: ".192/27",
+											status: "⛔ 封口",
+											color: THEME.emerald,
+											bg: THEME.emeraldBg,
+											border: THEME.emeraldBorder,
+										},
+										{
+											name: "剩余保留",
+											path: "111",
+											bin: "111 00000",
+											cidr: ".224/27",
+											status: "💧 活水",
+											color: THEME.muted,
+											bg: THEME.surface,
+											border: THEME.borderStrong,
+										},
+									].map((item) => (
+										<div
+											key={item.name}
+											style={{
+												background: "#FFFFFF",
+												border: `1.5px solid ${item.border}`,
+												borderRadius: 8,
+												padding: "7px 10px",
+												display: "flex",
+												justifyContent: "space-between",
+												alignItems: "center",
+											}}
+										>
+											<div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+												<span style={{ fontSize: 12, fontWeight: 800, color: item.color }}>
+													{item.name} · 路径 <code style={{ fontFamily: FONT_MONO }}>{item.path}</code>
+												</span>
+												<span style={{ fontFamily: FONT_MONO, fontSize: 10, color: THEME.muted, fontWeight: 700 }}>
+													补0 → {item.bin} = {item.cidr}
+												</span>
+											</div>
+											<span
+												style={{
+													fontSize: 10.5,
+													fontWeight: 800,
+													color: item.status.includes("封口") ? THEME.rose : THEME.sky,
+													background: item.status.includes("封口") ? THEME.roseBg : THEME.skyBg,
+													padding: "2px 7px",
+													borderRadius: 6,
+												}}
+											>
+												{item.status}
+											</span>
+										</div>
+									))}
+								</div>
+							</div>
+
+							<div
+								style={{
+									flex: 1,
+									background: THEME.card,
+									border: `1px solid ${THEME.border}`,
+									borderRadius: 11,
+									padding: "11px 13px",
+									display: "flex",
+									flexDirection: "column",
+									justifyContent: "space-between",
+									gap: 6,
+								}}
+							>
+								<span style={{ fontSize: 13, fontWeight: 800, color: THEME.ink }}>
+									408 考场「堵水流法」三大神效
+								</span>
+								<div style={{ fontSize: 11.4, color: THEME.text, lineHeight: 1.55 }}>
+									1. <strong>分配即堵口，天然防重叠</strong>：已分配子网必为叶子，上游封口后下游绝不冲突（同哈夫曼前缀码）。
+									<br />
+									2. <strong>读路径即得网络号</strong>：沿树记下 <code style={{ fontFamily: FONT_MONO }}>0/1</code> 路径，右侧补 0 立刻算出十进制起始地址。
+									<br />
+									3. <strong>3 秒秒杀合法性选择题</strong>：把选项全挂到树上，若某节点上游已被封口则必重叠非法！
+								</div>
+								<div
+									style={{
+										background: THEME.skyBg,
+										border: `1px solid ${THEME.skyBorder}`,
+										borderRadius: 7,
+										padding: "6px 9px",
+										fontSize: 11,
+										fontWeight: 700,
+										color: THEME.sky,
+									}}
+								>
+									配合记忆：草稿纸划竖线算得快，堵水流二叉树查重叠稳！
+								</div>
+							</div>
+						</>
+					)}
+
+					{/* CHAPTER 4 RIGHT PANEL */}
+					{chapterIdx === 3 && (
 						<>
 							<div
 								style={{
@@ -2624,8 +3338,8 @@ export const CnCidrRoutingLesson: React.FC<CnCidrRoutingLessonProps> = ({
 						</>
 					)}
 
-					{/* CHAPTER 4 RIGHT PANEL */}
-					{chapterIdx === 3 && (
+					{/* CHAPTER 5 RIGHT PANEL */}
+					{chapterIdx === 4 && (
 						<>
 							{/* Live Bitwise AND Inspector */}
 							<div
