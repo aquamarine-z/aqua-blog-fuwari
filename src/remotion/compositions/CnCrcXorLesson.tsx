@@ -11,7 +11,7 @@ import {
 export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1280;
 export const VIDEO_HEIGHT = 720;
-export const DURATION_IN_FRAMES = 1800;
+export const DURATION_IN_FRAMES = 2100;
 
 export interface CnCrcXorLessonProps extends Record<string, unknown> {
 	lessonTitle?: string;
@@ -35,10 +35,13 @@ export interface ChapterMeta {
 // ============================================================================
 const C = {
 	bg: "#FFFFFF",
+	paper: "#FFFEFA",
 	card: "#F8FAFC",
 	cardAlt: "#F1F5F9",
 	border: "#E2E8F0",
 	borderStrong: "#CBD5E1",
+	lineDark: "#1E293B",
+	lineMid: "#334155",
 	textPrimary: "#0F172A",
 	textSecondary: "#475569",
 	textMuted: "#94A3B8",
@@ -48,13 +51,16 @@ const C = {
 	indigoBg: "#EEF2FF",
 
 	amber: "#D97706",
+	amberDark: "#B45309",
 	amberBg: "#FEF3C7",
 
 	sky: "#0284C7",
 	skyBg: "#E0F2FE",
+	skyTint: "rgba(2, 132, 199, 0.06)",
 
 	emerald: "#059669",
 	emeraldBg: "#D1FAE5",
+	emeraldTint: "rgba(5, 150, 105, 0.08)",
 
 	rose: "#E11D48",
 	roseBg: "#FFE4E6",
@@ -68,7 +74,7 @@ const easeOutCubic = Easing.out(Easing.cubic);
 const easeInOutCubic = Easing.inOut(Easing.cubic);
 
 // ============================================================================
-// 5 CHAPTERS — 1800 FRAMES TOTAL (60.0s @ 30fps)
+// 5 CHAPTERS — 2100 FRAMES TOTAL (70.0s @ 30fps)
 // ============================================================================
 export const CHAPTERS: ChapterMeta[] = [
 	{
@@ -76,7 +82,7 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "01",
 		label: "01 CRC 原理与补零规则",
 		frame: 0,
-		duration: 270,
+		duration: 300,
 		description:
 			"由生成多项式 G(x) = x³ + x² + 1 确定除数 P = 1101（r = 3），在原始数据 M = 101001 后补 r = 3 个 0 得 101001000",
 		accent: C.indigo,
@@ -86,39 +92,39 @@ export const CHAPTERS: ChapterMeta[] = [
 			"除数位数 = r + 1，数据后补 r 个 0；模 2 运算即按位异或 XOR，同为 0、异为 1，不进位也不借位",
 	},
 	{
-		id: "mod2-division-steps-1-3",
+		id: "mod2-draft-rounds-1-2",
 		num: "02",
-		label: "02 模2长除法（第 1~3 步）",
-		frame: 270,
-		duration: 480,
+		label: "02 草稿纸模2竖式（前两轮）",
+		frame: 300,
+		duration: 540,
 		description:
-			"逐位执行模 2 异或长除：首位为 1 上商 1 异或 1101，首位为 0 上商 0 异或 0000，每步消去首位并拉下下一位",
+			"按考场草稿纸真实写法：每次消去前导 0 后直接拉下下一位；若不足 4 位则上商 0 并连续再拉一位，绝不浪费两行减 0000",
 		accent: C.sky,
 		accentBg: C.skyBg,
-		formula: "第1~3步商位：1, 1, 0  ·  当前 4 位窗口 → 1110",
+		formula: "第1~2轮商：1 1 0 · 凑满 4 位再异或 1101",
 		mnemonic:
-			"模 2 除法看最高位定商：最高位为 1 商 1 减 1101，最高位为 0 商 0 减 0000，切勿按十进制大小比较！",
+			"考场草稿口诀：去前导 0 后拉下一位；够 4 位就商 1 异或除数，仅 3 位不够除就商 0 再拉一位！",
 	},
 	{
-		id: "mod2-division-steps-4-6",
+		id: "mod2-draft-rounds-3-4",
 		num: "03",
-		label: "03 模2长除法（第 4~6 步得 FCS）",
-		frame: 750,
-		duration: 480,
+		label: "03 草稿纸模2竖式（后两轮得 FCS）",
+		frame: 840,
+		duration: 600,
 		description:
-			"继续处理补入的 3 个 0，完成第 4~6 步异或，得完整商 110101 与 3 位余数 FCS = 001",
+			"继续拉下补零位完成第 3、4 轮异或，一页草稿直接算出完整商 Q = 110101 与最终 3 位余数 FCS = 001",
 		accent: C.emerald,
 		accentBg: C.emeraldBg,
-		formula: "商 Q = 110101  ·  3 位余数 FCS = 001（不足 r 位高位补 0）",
+		formula: "商 Q = 110101  ·  最终 3 位余数 FCS = 001",
 		mnemonic:
-			"最后一步 1100 ⊕ 1101 = 0001，去掉首位 0 得 r = 3 位余数 FCS = 001，前导 0 不可省略！",
+			"最后一轮 1100 ⊕ 1101 = 0001，去掉消去的最高位 0 得 r = 3 位余数 FCS = 001，前导 0 不可省略！",
 	},
 	{
 		id: "frame-assembly-verify",
 		num: "04",
 		label: "04 拼接发送帧与接收端验证",
-		frame: 1230,
-		duration: 300,
+		frame: 1440,
+		duration: 330,
 		description:
 			"发送帧 T = 101001 + 001 = 101001001；接收端用 P = 1101 模 2 相除，余数 000 校验通过，非 0 则判错丢弃",
 		accent: C.amber,
@@ -131,8 +137,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "exam-408-traps",
 		num: "05",
 		label: "05 408 高频考点与易错陷阱",
-		frame: 1530,
-		duration: 270,
+		frame: 1770,
+		duration: 330,
 		description:
 			"总结 408 计网 CRC 三大必考陷阱：补 r 个 0、余数定长 r 位、数据链路层 CRC 仅检错不纠错且不保证可靠传输",
 		accent: C.rose,
@@ -150,127 +156,61 @@ const DATA_BITS = [1, 0, 1, 0, 0, 1] as const;
 const DIVISOR_BITS = [1, 1, 0, 1] as const;
 const PADDED_BITS = [1, 0, 1, 0, 0, 1, 0, 0, 0] as const;
 const FCS_BITS = [0, 0, 1] as const;
-const FRAME_BITS = [1, 0, 1, 0, 0, 1, 0, 0, 1] as const;
 
-interface DivisionStep {
-	stepNum: number; // 1..6
-	colStart: number; // 0..5
-	windowBits: [number, number, number, number];
-	quotientBit: number; // 1 or 0
-	xorOperand: [number, number, number, number];
-	xorResult: [number, number, number, number];
-	bringDownCol: number | null; // 4..8, or null on step 6
-	bringDownBit: number | null;
-	nextWindow: string; // 4-bit string for steps 1..5, or 3-bit FCS "001" on step 6
-	reason: string;
-	actionText: string;
-}
-
-const DIVISION_STEPS: DivisionStep[] = [
-	{
-		stepNum: 1,
-		colStart: 0,
-		windowBits: [1, 0, 1, 0],
-		quotientBit: 1,
-		xorOperand: [1, 1, 0, 1],
-		xorResult: [0, 1, 1, 1],
-		bringDownCol: 4,
-		bringDownBit: 0,
-		nextWindow: "1110",
-		reason: "当前 4 位 1010 最高位为 1 → 上商 1，与除数 1101 异或",
-		actionText: "1010 ⊕ 1101 = 0111，去首位 0 得 111，拉下第 4 位 0 → 1110",
-	},
-	{
-		stepNum: 2,
-		colStart: 1,
-		windowBits: [1, 1, 1, 0],
-		quotientBit: 1,
-		xorOperand: [1, 1, 0, 1],
-		xorResult: [0, 0, 1, 1],
-		bringDownCol: 5,
-		bringDownBit: 1,
-		nextWindow: "0111",
-		reason: "当前 4 位 1110 最高位为 1 → 上商 1，与除数 1101 异或",
-		actionText: "1110 ⊕ 1101 = 0011，去首位 0 得 011，拉下第 5 位 1 → 0111",
-	},
-	{
-		stepNum: 3,
-		colStart: 2,
-		windowBits: [0, 1, 1, 1],
-		quotientBit: 0,
-		xorOperand: [0, 0, 0, 0],
-		xorResult: [0, 1, 1, 1],
-		bringDownCol: 6,
-		bringDownBit: 0,
-		nextWindow: "1110",
-		reason: "当前 4 位 0111 最高位为 0 → 上商 0，与 0000 异或",
-		actionText: "0111 ⊕ 0000 = 0111，去首位 0 得 111，拉下补零位 0 → 1110",
-	},
-	{
-		stepNum: 4,
-		colStart: 3,
-		windowBits: [1, 1, 1, 0],
-		quotientBit: 1,
-		xorOperand: [1, 1, 0, 1],
-		xorResult: [0, 0, 1, 1],
-		bringDownCol: 7,
-		bringDownBit: 0,
-		nextWindow: "0110",
-		reason: "当前 4 位 1110 最高位为 1 → 上商 1，与除数 1101 异或",
-		actionText: "1110 ⊕ 1101 = 0011，去首位 0 得 011，拉下补零位 0 → 0110",
-	},
-	{
-		stepNum: 5,
-		colStart: 4,
-		windowBits: [0, 1, 1, 0],
-		quotientBit: 0,
-		xorOperand: [0, 0, 0, 0],
-		xorResult: [0, 1, 1, 0],
-		bringDownCol: 8,
-		bringDownBit: 0,
-		nextWindow: "1100",
-		reason: "当前 4 位 0110 最高位为 0 → 上商 0，与 0000 异或",
-		actionText: "0110 ⊕ 0000 = 0110，去首位 0 得 110，拉下末位补零 0 → 1100",
-	},
-	{
-		stepNum: 6,
-		colStart: 5,
-		windowBits: [1, 1, 0, 0],
-		quotientBit: 1,
-		xorOperand: [1, 1, 0, 1],
-		xorResult: [0, 0, 0, 1],
-		bringDownCol: null,
-		bringDownBit: null,
-		nextWindow: "001",
-		reason: "最后 4 位 1100 最高位为 1 → 上商 1，与除数 1101 异或",
-		actionText: "1100 ⊕ 1101 = 0001，去首位 0 得最终 3 位余数 FCS = 001！",
-	},
-];
-
-interface VerifyRow {
-	step: number;
-	window: string;
+// Receiver verification using the same authentic 4-round scratch-paper method
+interface CompactVerifyRound {
+	round: number;
+	top: string;
 	divisor: string;
-	result: string;
-	nextBit: string;
+	rem: string;
+	bringDown: string;
+	diverged?: boolean;
 }
 
-const VERIFY_OK_ROWS: VerifyRow[] = [
-	{ step: 1, window: "1010", divisor: "1101", result: "0111", nextBit: "↓0" },
-	{ step: 2, window: "1110", divisor: "1101", result: "0011", nextBit: "↓1" },
-	{ step: 3, window: "0111", divisor: "0000", result: "0111", nextBit: "↓0" },
-	{ step: 4, window: "1110", divisor: "1101", result: "0011", nextBit: "↓0" },
-	{ step: 5, window: "0110", divisor: "0000", result: "0110", nextBit: "↓1" },
-	{ step: 6, window: "1101", divisor: "1101", result: "0000", nextBit: "余000" },
+const VERIFY_OK_ROUNDS: CompactVerifyRound[] = [
+	{ round: 1, top: "1010", divisor: "1101", rem: "111", bringDown: "拉 0 → 1110" },
+	{
+		round: 2,
+		top: "1110",
+		divisor: "1101",
+		rem: "11",
+		bringDown: "拉 1(商0) 再拉 0 → 1110",
+	},
+	{
+		round: 3,
+		top: "1110",
+		divisor: "1101",
+		rem: "11",
+		bringDown: "拉 0(商0) 再拉 1 → 1101",
+	},
+	{ round: 4, top: "1101", divisor: "1101", rem: "000", bringDown: "余数 000 ✓" },
 ];
 
-const VERIFY_ERR_ROWS: VerifyRow[] = [
-	{ step: 1, window: "1010", divisor: "1101", result: "0111", nextBit: "↓0" },
-	{ step: 2, window: "1110", divisor: "1101", result: "0011", nextBit: "↓1" },
-	{ step: 3, window: "0111", divisor: "0000", result: "0111", nextBit: "↓0" },
-	{ step: 4, window: "1110", divisor: "1101", result: "0011", nextBit: "↓1*" },
-	{ step: 5, window: "0111", divisor: "0000", result: "0111", nextBit: "↓1" },
-	{ step: 6, window: "1111", divisor: "1101", result: "0010", nextBit: "余010" },
+const VERIFY_ERR_ROUNDS: CompactVerifyRound[] = [
+	{ round: 1, top: "1010", divisor: "1101", rem: "111", bringDown: "拉 0 → 1110" },
+	{
+		round: 2,
+		top: "1110",
+		divisor: "1101",
+		rem: "11",
+		bringDown: "拉 1(商0) 再拉 0 → 1110",
+	},
+	{
+		round: 3,
+		top: "1110",
+		divisor: "1101",
+		rem: "11",
+		bringDown: "拉 1*(商0) 再拉 1 → 1111",
+		diverged: true,
+	},
+	{
+		round: 4,
+		top: "1111",
+		divisor: "1101",
+		rem: "010",
+		bringDown: "余数 010 ≠ 000 ✗",
+		diverged: true,
+	},
 ];
 
 // ============================================================================
@@ -332,7 +272,9 @@ const Card: React.FC<{
 		style={{
 			background: C.card,
 			border: `1.5px solid ${C.border}`,
-			borderLeft: accentLeft ? `4px solid ${accentLeft}` : `1.5px solid ${C.border}`,
+			borderLeft: accentLeft
+				? `4px solid ${accentLeft}`
+				: `1.5px solid ${C.border}`,
 			borderRadius: 12,
 			padding: "12px 16px",
 			boxSizing: "border-box",
@@ -371,105 +313,80 @@ const Card: React.FC<{
 	</div>
 );
 
-const BitBox: React.FC<{
-	bit: number | string;
+/** Clean bottom bracket under a group of bare monospace digits (no boxes!) */
+const UnderBracket: React.FC<{
 	color: string;
-	bg: string;
-	borderColor?: string;
-	size?: number;
-	fontSize?: number;
-	subLabel?: string;
-	opacity?: number;
-	scale?: number;
-	highlighted?: boolean;
-}> = ({
-	bit,
-	color,
-	bg,
-	borderColor,
-	size = 42,
-	fontSize = 18,
-	subLabel,
-	opacity = 1,
-	scale = 1,
-	highlighted = false,
-}) => (
+	label: string;
+	width?: number | string;
+}> = ({ color, label, width = "100%" }) => (
 	<div
 		style={{
+			width,
 			display: "flex",
 			flexDirection: "column",
 			alignItems: "center",
-			gap: 3,
-			opacity,
-			transform: `scale(${scale})`,
+			marginTop: 2,
 		}}
 	>
 		<div
 			style={{
-				width: size,
-				height: size,
-				borderRadius: 8,
-				background: bg,
-				border: `2px solid ${borderColor ?? color}`,
-				color,
-				fontFamily: FONT_MONO,
-				fontSize,
-				fontWeight: 800,
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "center",
-				boxShadow: highlighted ? `0 0 0 3px ${color}33` : "none",
+				width: "100%",
+				height: 6,
+				borderLeft: `1.5px solid ${color}`,
+				borderRight: `1.5px solid ${color}`,
+				borderBottom: `1.5px solid ${color}`,
+				borderBottomLeftRadius: 3,
+				borderBottomRightRadius: 3,
 				boxSizing: "border-box",
 			}}
+		/>
+		<span
+			style={{
+				marginTop: 3,
+				fontSize: 11,
+				fontWeight: 800,
+				color,
+				whiteSpace: "nowrap",
+			}}
 		>
-			{bit}
-		</div>
-		{subLabel !== undefined && (
-			<span
-				style={{
-					fontSize: 10.5,
-					fontFamily: FONT_MONO,
-					fontWeight: 700,
-					color: C.textMuted,
-				}}
-			>
-				{subLabel}
-			</span>
-		)}
+			{label}
+		</span>
 	</div>
 );
 
 // ============================================================================
-// CHAPTER 01: CRC 原理与补零规则 (frames 0..270)
+// CHAPTER 01: CRC 原理与补零规则 (frames 0..300) — CLEAN BARE MONOSPACE
 // ============================================================================
 const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 	localFrame,
 }) => {
 	const { fps } = useVideoConfig();
 
-	const p1 = spring({ frame: localFrame, fps, config: { damping: 18, stiffness: 140 } });
+	const p1 = spring({
+		frame: localFrame,
+		fps,
+		config: { damping: 18, stiffness: 140 },
+	});
 	const p2 = spring({
-		frame: Math.max(0, localFrame - 45),
+		frame: Math.max(0, localFrame - 48),
 		fps,
 		config: { damping: 18, stiffness: 140 },
 	});
 	const p3 = spring({
-		frame: Math.max(0, localFrame - 105),
+		frame: Math.max(0, localFrame - 110),
 		fps,
 		config: { damping: 16, stiffness: 130 },
 	});
 
-	// Animate the 3 appended zeros popping in one by one
 	const zeroPop = [0, 1, 2].map((i) =>
 		spring({
-			frame: Math.max(0, localFrame - (125 + i * 16)),
+			frame: Math.max(0, localFrame - (132 + i * 18)),
 			fps,
 			config: { damping: 14, stiffness: 160 },
 		}),
 	);
 
-	// Sweep highlight across XOR truth table rows
-	const activeXorRow = Math.floor(localFrame / 36) % 4;
+	const activeXorRow = Math.floor(localFrame / 40) % 4;
 	const xorRows = [
 		{ a: 0, b: 0, res: 0, note: "相同为 0" },
 		{ a: 1, b: 1, res: 0, note: "相同为 0（无进位）" },
@@ -478,11 +395,13 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 	];
 
 	const polyTerms = [
-		{ term: "1·x³", coeff: 1, exp: "x³", active: true },
-		{ term: "1·x²", coeff: 1, exp: "x²", active: true },
-		{ term: "0·x¹", coeff: 0, exp: "x¹", active: false },
-		{ term: "1·x⁰", coeff: 1, exp: "1", active: true },
+		{ coeff: 1, exp: "x³", active: true },
+		{ coeff: 1, exp: "x²", active: true },
+		{ coeff: 0, exp: "x¹", active: false },
+		{ coeff: 1, exp: "1", active: true },
 	];
+
+	const DIGIT_COL = 34;
 
 	return (
 		<div
@@ -493,7 +412,7 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 				boxSizing: "border-box",
 			}}
 		>
-			{/* LEFT COLUMN (60%): DATA, GENERATOR POLYNOMIAL & ZERO-PADDING */}
+			{/* LEFT COLUMN (60%): CLEAN BARE MONOSPACE REPRESENTATION */}
 			<div
 				style={{
 					flex: "0 0 60%",
@@ -520,41 +439,50 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "space-between",
-							gap: 12,
+							gap: 14,
 						}}
 					>
-						<div style={{ display: "flex", gap: 8 }}>
-							{DATA_BITS.map((b, i) => (
-								<BitBox
-									key={`m-${i}`}
-									bit={b}
-									color={C.indigo}
-									bg={C.indigoBg}
-									size={44}
-									fontSize={19}
-									subLabel={`d${i}`}
-								/>
-							))}
+						<div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+							<div style={{ display: "flex", alignItems: "baseline" }}>
+								{DATA_BITS.map((b, i) => (
+									<div
+										key={`m-${i}`}
+										style={{
+											width: DIGIT_COL,
+											textAlign: "center",
+											fontFamily: FONT_MONO,
+											fontSize: 26,
+											fontWeight: 800,
+											color: C.indigoDark,
+											lineHeight: 1.2,
+										}}
+									>
+										{b}
+									</div>
+								))}
+							</div>
+							<UnderBracket color={C.indigo} label="原始数据 M = 101001" />
 						</div>
+
 						<div
 							style={{
 								background: C.bg,
 								border: `1px solid ${C.border}`,
 								borderRadius: 9,
-								padding: "8px 12px",
+								padding: "9px 14px",
 								fontSize: 12.5,
 								color: C.textSecondary,
-								lineHeight: 1.5,
+								lineHeight: 1.6,
 							}}
 						>
 							<div>
 								数据比特串：
-								<strong style={{ fontFamily: FONT_MONO, color: C.indigo }}>
+								<strong style={{ fontFamily: FONT_MONO, color: C.indigoDark }}>
 									101001
 								</strong>
 							</div>
 							<div>
-								目标：追加 <strong style={{ color: C.emerald }}>r = 3</strong> 位帧检验序列{" "}
+								目标：求出 <strong style={{ color: C.emerald }}>r = 3</strong> 位帧检验序列{" "}
 								<strong style={{ color: C.emerald }}>FCS</strong>
 							</div>
 						</div>
@@ -585,60 +513,70 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 							<div
 								style={{
 									fontFamily: FONT_MONO,
-									fontSize: 15,
+									fontSize: 16,
 									fontWeight: 800,
 									color: C.textPrimary,
 								}}
 							>
 								G(x) ={" "}
-								<span style={{ color: C.amber }}>x³</span> +{" "}
-								<span style={{ color: C.amber }}>x²</span> +{" "}
+								<span style={{ color: C.amberDark }}>x³</span> +{" "}
+								<span style={{ color: C.amberDark }}>x²</span> +{" "}
 								<span style={{ color: C.textMuted }}>0·x¹</span> +{" "}
-								<span style={{ color: C.amber }}>1</span>
+								<span style={{ color: C.amberDark }}>1</span>
 							</div>
-							<div style={{ fontSize: 12, color: C.textSecondary }}>
+							<div style={{ fontSize: 12.5, color: C.textSecondary }}>
 								最高次幂{" "}
-								<strong style={{ color: C.amber, fontFamily: FONT_MONO }}>
+								<strong style={{ color: C.amberDark, fontFamily: FONT_MONO }}>
 									r = 3
 								</strong>
-								，对应二进制除数位数{" "}
-								<strong style={{ color: C.amber, fontFamily: FONT_MONO }}>
-									r + 1 = 4
+								，系数按降幂排列得 4 位除数{" "}
+								<strong style={{ color: C.amberDark, fontFamily: FONT_MONO }}>
+									P = 1101
 								</strong>
 							</div>
 						</div>
 
-						<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-							{polyTerms.map((item, idx) => (
-								<div
-									key={`poly-${idx}`}
-									style={{
-										display: "flex",
-										flexDirection: "column",
-										alignItems: "center",
-										gap: 4,
-									}}
-								>
-									<span
+						{/* Clean aligned exponent + bare digit columns */}
+						<div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+							<div style={{ display: "flex" }}>
+								{polyTerms.map((item, idx) => (
+									<div
+										key={`poly-${idx}`}
 										style={{
-											fontSize: 11,
-											fontFamily: FONT_MONO,
-											fontWeight: 700,
-											color: item.active ? C.amber : C.textMuted,
+											width: 36,
+											display: "flex",
+											flexDirection: "column",
+											alignItems: "center",
 										}}
 									>
-										{item.exp}
-									</span>
-									<BitBox
-										bit={item.coeff}
-										color={item.active ? C.amber : C.textMuted}
-										bg={item.active ? C.amberBg : C.cardAlt}
-										borderColor={item.active ? C.amber : C.borderStrong}
-										size={40}
-										fontSize={18}
-									/>
-								</div>
-							))}
+										<span
+											style={{
+												fontSize: 11.5,
+												fontFamily: FONT_MONO,
+												fontWeight: 700,
+												color: item.active ? C.amber : C.textMuted,
+											}}
+										>
+											{item.exp}
+										</span>
+										<span
+											style={{
+												fontFamily: FONT_MONO,
+												fontSize: 25,
+												fontWeight: 800,
+												color: item.active ? C.amberDark : C.textMuted,
+												borderBottom: item.active
+													? `2px solid ${C.amber}`
+													: `2px dashed ${C.borderStrong}`,
+												padding: "0 4px",
+												lineHeight: 1.25,
+											}}
+										>
+											{item.coeff}
+										</span>
+									</div>
+								))}
+							</div>
 						</div>
 					</div>
 				</Card>
@@ -654,55 +592,65 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 						flex: 1,
 						opacity: clamp01(p3),
 						transform: `translateY(${(1 - p3) * 12}px)`,
-						justifyContent: "center",
+						justifyContent: "space-between",
 					}}
 				>
 					<div
 						style={{
 							display: "flex",
-							alignItems: "center",
+							alignItems: "flex-start",
 							justifyContent: "center",
-							gap: 7,
-							marginBottom: 10,
+							gap: 10,
+							paddingTop: 8,
 						}}
 					>
-						{DATA_BITS.map((b, i) => (
-							<BitBox
-								key={`pad-d-${i}`}
-								bit={b}
-								color={C.indigo}
-								bg={C.indigoBg}
-								size={46}
-								fontSize={20}
-								subLabel={`[${i}]`}
-							/>
-						))}
-
-						<div
-							style={{
-								fontSize: 18,
-								fontWeight: 900,
-								color: C.amber,
-								margin: "0 2px 16px 2px",
-							}}
-						>
-							+
+						{/* 6 data digits */}
+						<div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+							<div style={{ display: "flex" }}>
+								{DATA_BITS.map((b, i) => (
+									<div
+										key={`pad-d-${i}`}
+										style={{
+											width: 36,
+											textAlign: "center",
+											fontFamily: FONT_MONO,
+											fontSize: 28,
+											fontWeight: 800,
+											color: C.textPrimary,
+											lineHeight: 1.2,
+										}}
+									>
+										{b}
+									</div>
+								))}
+							</div>
+							<UnderBracket color={C.indigo} label="原始数据 6 位" />
 						</div>
 
-						{[0, 1, 2].map((zIdx) => (
-							<BitBox
-								key={`pad-z-${zIdx}`}
-								bit={0}
-								color={C.amber}
-								bg={C.amberBg}
-								size={46}
-								fontSize={20}
-								subLabel={`补0`}
-								opacity={clamp01(zeroPop[zIdx])}
-								scale={0.7 + 0.3 * zeroPop[zIdx]}
-								highlighted={zeroPop[zIdx] > 0.6}
-							/>
-						))}
+						{/* 3 appended zeros */}
+						<div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+							<div style={{ display: "flex" }}>
+								{[0, 1, 2].map((zIdx) => (
+									<div
+										key={`pad-z-${zIdx}`}
+										style={{
+											width: 36,
+											textAlign: "center",
+											fontFamily: FONT_MONO,
+											fontSize: 28,
+											fontWeight: 800,
+											color: C.amber,
+											lineHeight: 1.2,
+											opacity: clamp01(zeroPop[zIdx]),
+											transform: `translateY(${(1 - zeroPop[zIdx]) * 8}px)`,
+										}}
+									>
+										0
+									</div>
+								))}
+							</div>
+							<UnderBracket color={C.amber} label="补 r = 3 个 0" />
+						</div>
 					</div>
 
 					<div
@@ -710,7 +658,7 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 							background: C.bg,
 							border: `1px solid ${C.border}`,
 							borderRadius: 8,
-							padding: "7px 12px",
+							padding: "8px 12px",
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "space-between",
@@ -721,7 +669,7 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 						<span>
 							补零规则：除数 <strong style={{ fontFamily: FONT_MONO }}>1101</strong> 有 4
 							位，则末尾补{" "}
-							<strong style={{ color: C.amber }}>4 − 1 = 3 个 0</strong>
+							<strong style={{ color: C.amberDark }}>4 − 1 = 3 个 0</strong>
 						</span>
 						<span style={{ fontFamily: FONT_MONO, fontWeight: 800, color: C.sky }}>
 							9 bits ÷ 4 bits → 商 6 位, 余 3 位
@@ -773,12 +721,12 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 									<div
 										style={{
 											fontFamily: FONT_MONO,
-											fontSize: 16,
+											fontSize: 17,
 											fontWeight: 800,
 											color: C.textPrimary,
 											display: "flex",
 											alignItems: "center",
-											gap: 8,
+											gap: 10,
 										}}
 									>
 										<span>{row.a}</span>
@@ -788,9 +736,7 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 										<span
 											style={{
 												color: isOne ? C.rose : C.textSecondary,
-												background: isOne ? C.roseBg : C.cardAlt,
-												padding: "1px 8px",
-												borderRadius: 5,
+												fontWeight: 900,
 											}}
 										>
 											{row.res}
@@ -816,70 +762,73 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 				</Card>
 
 				<Card
-					title="CRC 编码 3 步标准流程"
-					badge="408 必背"
+					title="CRC 编码与校验四步流程"
+					badge="408 必考框架"
 					badgeColor={C.emerald}
 					badgeBg={C.emeraldBg}
+					accentLeft={C.emerald}
 					style={{ flex: 1, justifyContent: "space-between" }}
 				>
 					{[
 						{
-							num: "1",
+							step: "1",
 							title: "末尾补 r 个 0",
-							desc: "r 为生成多项式 G(x) 的最高次幂（本题 r = 3）",
-							color: C.amber,
-							bg: C.amberBg,
+							desc: "M = 101001 后补 3 个 0 → 101001000",
+							color: C.indigo,
 						},
 						{
-							num: "2",
-							title: "模 2 除法求余数",
-							desc: "用 M' 对除数 P 做按位 XOR 长除，得 r 位余数 FCS",
+							step: "2",
+							title: "草稿纸模 2 长除",
+							desc: "用 P = 1101 连续异或，不够 4 位商 0 再拉一位",
 							color: C.sky,
-							bg: C.skyBg,
 						},
 						{
-							num: "3",
-							title: "拼接发送并校验",
-							desc: "发送 M + FCS；接收端同除 P，余数全 0 则无差错",
+							step: "3",
+							title: "拼接 r 位余数 FCS",
+							desc: "将 3 位余数 001 替换补零位 → 发送帧 101001001",
 							color: C.emerald,
-							bg: C.emeraldBg,
+						},
+						{
+							step: "4",
+							title: "接收端除以 P 验算",
+							desc: "余数 = 000 放行；余数 ≠ 0 必有差错，直接丢弃",
+							color: C.amber,
 						},
 					].map((item) => (
 						<div
-							key={item.num}
+							key={item.step}
 							style={{
 								display: "flex",
-								alignItems: "flex-start",
+								alignItems: "center",
 								gap: 10,
-								padding: "7px 10px",
+								padding: "6px 10px",
 								borderRadius: 8,
 								background: C.bg,
 								border: `1px solid ${C.border}`,
 							}}
 						>
-							<div
+							<span
 								style={{
-									width: 24,
-									height: 24,
-									borderRadius: 6,
-									background: item.bg,
+									width: 22,
+									height: 22,
+									borderRadius: "50%",
+									background: `${item.color}18`,
 									color: item.color,
 									fontFamily: FONT_MONO,
-									fontSize: 13,
+									fontSize: 12,
 									fontWeight: 900,
 									display: "flex",
 									alignItems: "center",
 									justifyContent: "center",
 									flexShrink: 0,
-									marginTop: 1,
 								}}
 							>
-								{item.num}
-							</div>
+								{item.step}
+							</span>
 							<div style={{ minWidth: 0 }}>
 								<div
 									style={{
-										fontSize: 13,
+										fontSize: 12.5,
 										fontWeight: 800,
 										color: C.textPrimary,
 									}}
@@ -890,7 +839,9 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 									style={{
 										fontSize: 11.5,
 										color: C.textSecondary,
-										marginTop: 1,
+										whiteSpace: "nowrap",
+										overflow: "hidden",
+										textOverflow: "ellipsis",
 									}}
 								>
 									{item.desc}
@@ -905,70 +856,396 @@ const Chapter01PrinciplePadding: React.FC<{ localFrame: number }> = ({
 };
 
 // ============================================================================
-// SHARED LONG-DIVISION BOARD FOR CHAPTERS 02 & 03
+// CHAPTERS 02 & 03: AUTHENTIC SCRATCH-PAPER LONG DIVISION (frames 300..1440)
+// Continuous 1-page vertical draft (divisionFrame: 0..1139)
 // ============================================================================
-const CELL_W = 42;
-const CELL_GAP = 4;
-const ROW_H = 26;
-const STEP_FRAMES = 160;
+// Timeline (divisionFrame = globalFrame - 300):
+// Round 1 (0..240):
+//   0..30:   Show dividend + divisor + highlight active window col 0..3 (1010)
+//   30..85:  Write Q[3]=1, show Divisor 1101 at col 0..3 + line
+//   85..160: XOR 1010 ^ 1101 = 0111 -> write 1 1 1 at col 1..3 (col 0 blank)
+//   160..240: Drop D[4]=0 along col 4 -> same row becomes 1 1 1 0 at col 1..4
+// Round 2 (240..540):
+//   240..300: Write Q[4]=1, show Divisor 1101 at col 1..4 + line
+//   300..375: XOR 1110 ^ 1101 = 0011 -> write 1 1 at col 3..4 (col 1,2 blank)
+//   375..455: Drop D[5]=1 along col 5 -> 1 1 1 (only 3 bits!) -> Q[5]=0!
+//   455..540: Drop D[6]=0 along col 6 -> same row becomes 1 1 1 0 at col 3..6
+// Round 3 (540..840):
+//   540..600: Write Q[6]=1, show Divisor 1101 at col 3..6 + line
+//   600..675: XOR 1110 ^ 1101 = 0011 -> write 1 1 at col 5..6 (col 3,4 blank)
+//   675..755: Drop D[7]=0 along col 7 -> 1 1 0 (only 3 bits!) -> Q[7]=0!
+//   755..840: Drop D[8]=0 along col 8 -> same row becomes 1 1 0 0 at col 5..8
+// Round 4 (840..1140):
+//   840..900: Write Q[8]=1, show Divisor 1101 at col 5..8 + line
+//   900..990: XOR 1100 ^ 1101 = 0001 -> write 0 0 1 at col 6..8 in Emerald
+//   990..1140: Final highlight: FCS = 001, Q = 110101
 
-interface LongDivisionStageProps {
-	localFrame: number;
-	startStepIndex: number; // 0 for Ch02 (Steps 1..3), 3 for Ch03 (Steps 4..6)
+const COL_W = 34;
+const LEFT_GUTTER = 122; // Space for "1101 )" to the left of col 0
+const ROW_H = 34;
+
+// Exact Y positions (relative to the scratch paper grid origin)
+const Y_QUOTIENT = 4;
+const Y_TOP_BAR = 38;
+const Y_DIVIDEND = 44;
+const Y_R1_DIV = 82;
+const Y_R1_LINE = 115;
+const Y_R1_REM = 120;
+const Y_R2_DIV = 156;
+const Y_R2_LINE = 189;
+const Y_R2_REM = 194;
+const Y_R3_DIV = 230;
+const Y_R3_LINE = 263;
+const Y_R3_REM = 268;
+const Y_R4_DIV = 304;
+const Y_R4_LINE = 337;
+const Y_R4_REM = 344;
+
+const colX = (col: number): number => LEFT_GUTTER + col * COL_W;
+
+const DraftDigit: React.FC<{
+	col: number;
+	top: number;
+	value: number | string;
+	color?: string;
+	opacity?: number;
+	scale?: number;
+	weight?: number;
+	underlineColor?: string;
+}> = ({
+	col,
+	top,
+	value,
+	color = C.textPrimary,
+	opacity = 1,
+	scale = 1,
+	weight = 800,
+	underlineColor,
+}) => (
+	<div
+		style={{
+			position: "absolute",
+			left: colX(col),
+			top,
+			width: COL_W,
+			height: ROW_H,
+			display: "flex",
+			alignItems: "center",
+			justifyContent: "center",
+			fontFamily: FONT_MONO,
+			fontSize: 24,
+			fontWeight: weight,
+			color,
+			opacity: clamp01(opacity),
+			transform: `scale(${scale})`,
+			lineHeight: 1,
+			userSelect: "none",
+		}}
+	>
+		<span
+			style={{
+				borderBottom: underlineColor ? `2.5px solid ${underlineColor}` : "none",
+				paddingBottom: underlineColor ? 1 : 0,
+			}}
+		>
+			{value}
+		</span>
+	</div>
+);
+
+interface DropArrowProps {
+	col: number;
+	targetRowTop: number;
+	progress: number; // 0..1 animated descent
+	active: boolean;
 }
 
-const LongDivisionStage: React.FC<LongDivisionStageProps> = ({
-	localFrame,
-	startStepIndex,
+const VerticalDropArrow: React.FC<DropArrowProps> = ({
+	col,
+	targetRowTop,
+	progress,
+	active,
+}) => {
+	if (progress <= 0.01) return null;
+	const x = colX(col) + COL_W / 2;
+	const startY = Y_DIVIDEND + ROW_H - 2;
+	const endY = targetRowTop + 2;
+	const currentY = startY + (endY - startY) * clamp01(progress);
+	const arrowOpacity = active ? 0.9 : 0.2;
+
+	return (
+		<g opacity={arrowOpacity}>
+			<line
+				x1={x}
+				y1={startY}
+				x2={x}
+				y2={currentY}
+				stroke={C.sky}
+				strokeWidth={active ? 1.6 : 1.1}
+				strokeDasharray="3.5 3.5"
+			/>
+			{progress > 0.75 && (
+				<polygon
+					points={`${x - 3.5},${currentY - 5} ${x + 3.5},${currentY - 5} ${x},${currentY + 1}`}
+					fill={C.sky}
+				/>
+			)}
+		</g>
+	);
+};
+
+interface XorInspectorData {
+	roundLabel: string;
+	topBits: [number, number, number, number];
+	botBits: [number, number, number, number];
+	resBits: [number, number, number, number];
+	showResult: boolean;
+	isFinal: boolean;
+	stepBadge: string;
+	headline: string;
+	detail: string;
+	callout?: string;
+}
+
+const getStageInfo = (f: number): XorInspectorData => {
+	if (f < 240) {
+		const showResult = f >= 85;
+		if (f < 30) {
+			return {
+				roundLabel: "第 1 轮（列 0 ~ 3）",
+				topBits: [1, 0, 1, 0],
+				botBits: [1, 1, 0, 1],
+				resBits: [0, 1, 1, 1],
+				showResult: false,
+				isFinal: false,
+				stepBadge: "第 1 轮 · 对齐首位",
+				headline: "取被除数前 4 位 1010，首位为 1 → 上商 1",
+				detail:
+					"商的第 1 位写在列 3 正上方，除数 1101 对齐列 0~3 准备做按位异或。",
+			};
+		}
+		if (f < 160) {
+			return {
+				roundLabel: "第 1 轮（列 0 ~ 3）",
+				topBits: [1, 0, 1, 0],
+				botBits: [1, 1, 0, 1],
+				resBits: [0, 1, 1, 1],
+				showResult,
+				isFinal: false,
+				stepBadge: "第 1 轮 · 按位异或",
+				headline: "1010 ⊕ 1101 = 0111，前导 0 留空不写",
+				detail:
+					"草稿纸上直接略去最高位消掉的 0，在列 1~3 写下有效余数 111。",
+			};
+		}
+		return {
+			roundLabel: "第 1 轮（列 0 ~ 3）",
+			topBits: [1, 0, 1, 0],
+			botBits: [1, 1, 0, 1],
+			resBits: [0, 1, 1, 1],
+			showResult: true,
+			isFinal: false,
+			stepBadge: "第 1 轮 · 拉下下一位",
+			headline: "在同一行直接拉下列 4 的「0」凑成 1110",
+			detail:
+				"不需要把 111 再抄一遍！直接把列 4 的 0 拉到 111 右边，凑满 4 位 1110 进入第 2 轮。",
+		};
+	}
+
+	if (f < 540) {
+		const showResult = f >= 300;
+		if (f < 375) {
+			return {
+				roundLabel: "第 2 轮（列 1 ~ 4）",
+				topBits: [1, 1, 1, 0],
+				botBits: [1, 1, 0, 1],
+				resBits: [0, 0, 1, 1],
+				showResult,
+				isFinal: false,
+				stepBadge: "第 2 轮 · 商 1 异或",
+				headline: "列 4 上商 1，计算 1110 ⊕ 1101 = 0011",
+				detail:
+					"前两位 1⊕1 全部消成 0，草稿纸上留空列 1、2，只写下有效余数 11（列 3~4）。",
+			};
+		}
+		if (f < 455) {
+			return {
+				roundLabel: "第 2 轮（列 1 ~ 4）",
+				topBits: [1, 1, 1, 0],
+				botBits: [1, 1, 0, 1],
+				resBits: [0, 0, 1, 1],
+				showResult: true,
+				isFinal: false,
+				stepBadge: "关键技巧 · 不够 4 位商 0",
+				headline: "拉下列 5 的「1」得 111，仅 3 位不够除！",
+				detail:
+					"真实草稿从不浪费两行去减 0000：看到只有 3 位 111，直接在列 5 上商「0」，准备再拉一位！",
+				callout: "仅 3 位不够除 → 列 5 上商 0，再拉下一位！",
+			};
+		}
+		return {
+			roundLabel: "第 2 轮（列 1 ~ 4）",
+			topBits: [1, 1, 1, 0],
+			botBits: [1, 1, 0, 1],
+			resBits: [0, 0, 1, 1],
+			showResult: true,
+			isFinal: false,
+			stepBadge: "第 2 轮 · 连续再拉一位",
+			headline: "同一行再拉下列 6 的补零「0」，凑满 4 位 1110",
+			detail:
+				"现在列 3~6 为 1110（满 4 位），直接对齐除数 1101 开始第 3 轮异或。",
+			callout: "列 5 商 0 + 拉下列 6 的 0 → 同一行得 1110",
+		};
+	}
+
+	if (f < 840) {
+		const showResult = f >= 600;
+		if (f < 675) {
+			return {
+				roundLabel: "第 3 轮（列 3 ~ 6）",
+				topBits: [1, 1, 1, 0],
+				botBits: [1, 1, 0, 1],
+				resBits: [0, 0, 1, 1],
+				showResult,
+				isFinal: false,
+				stepBadge: "第 3 轮 · 商 1 异或",
+				headline: "列 6 上商 1，计算 1110 ⊕ 1101 = 0011",
+				detail:
+					"再次消去前两位 0，留空列 3、4，在列 5~6 写下有效余数 11。",
+			};
+		}
+		if (f < 755) {
+			return {
+				roundLabel: "第 3 轮（列 3 ~ 6）",
+				topBits: [1, 1, 1, 0],
+				botBits: [1, 1, 0, 1],
+				resBits: [0, 0, 1, 1],
+				showResult: true,
+				isFinal: false,
+				stepBadge: "关键技巧 · 再次商 0",
+				headline: "拉下列 7 的补零「0」得 110，仅 3 位不够除！",
+				detail:
+					"同样不写减 0000：在列 7 直接上商「0」，紧接着把最后一位补零拉下来！",
+				callout: "仅 3 位不够除 → 列 7 上商 0，再拉下一位！",
+			};
+		}
+		return {
+			roundLabel: "第 3 轮（列 3 ~ 6）",
+			topBits: [1, 1, 1, 0],
+			botBits: [1, 1, 0, 1],
+			resBits: [0, 0, 1, 1],
+			showResult: true,
+			isFinal: false,
+			stepBadge: "第 3 轮 · 拉下末位",
+			headline: "同一行拉下末位列 8 的「0」，凑满 4 位 1100",
+			detail:
+				"所有被除数比特都已拉下，列 5~8 为 1100，进入最后一轮模 2 异或！",
+			callout: "列 7 商 0 + 拉下末位 0 → 同一行得 1100",
+		};
+	}
+
+	const showResult = f >= 900;
+	if (f < 990) {
+		return {
+			roundLabel: "第 4 轮（列 5 ~ 8）",
+			topBits: [1, 1, 0, 0],
+			botBits: [1, 1, 0, 1],
+			resBits: [0, 0, 0, 1],
+			showResult,
+			isFinal: true,
+			stepBadge: "第 4 轮 · 末轮异或",
+			headline: "列 8 上商 1，计算 1100 ⊕ 1101 = 0001",
+			detail:
+				"去掉消去的最高位 0（列 5 留空），保留定长 r = 3 位余数：0 0 1！",
+		};
+	}
+
+	return {
+		roundLabel: "第 4 轮（计算完成）",
+		topBits: [1, 1, 0, 0],
+		botBits: [1, 1, 0, 1],
+		resBits: [0, 0, 0, 1],
+		showResult: true,
+		isFinal: true,
+		stepBadge: "计算完成 · 得到 FCS",
+		headline: "完整商 Q = 110101，3 位余数 FCS = 001",
+		detail:
+			"注意：余数必须保留 r = 3 位（列 6~8 的 001），绝不可省去前导 0 写成 1！",
+		callout: "最终校验码 FCS = 001（共 4 轮异或，一页草稿写完！）",
+	};
+};
+
+const ScratchPaperDivision: React.FC<{ divisionFrame: number }> = ({
+	divisionFrame,
 }) => {
 	const { fps } = useVideoConfig();
+	const f = Math.max(0, divisionFrame);
+	const info = getStageInfo(f);
 
-	// Which of the 3 steps in this chapter is currently animating (0, 1, or 2)
-	const relStepIdx = Math.min(2, Math.floor(localFrame / STEP_FRAMES));
-	const stepLocalFrame = localFrame - relStepIdx * STEP_FRAMES;
-	const activeStepIdx = startStepIndex + relStepIdx; // 0..5
-	const activeStep = DIVISION_STEPS[activeStepIdx];
+	const fadeIn = (start: number, dur = 16) =>
+		interpolate(f, [start, start + dur], [0, 1], {
+			extrapolateLeft: "clamp",
+			extrapolateRight: "clamp",
+			easing: easeOutCubic,
+		});
 
-	// Sub-phases within 160 frames:
-	// 0..32: Highlight current 4-bit window & check leading bit
-	// 32..72: Divisor aligned + quotient bit appears
-	// 72..120: Bit-by-bit XOR sweeps 4 columns (12f per bit)
-	// 120..160: Drop leading 0 + bring-down arrow for next bit (or highlight FCS on step 6)
-	const showDivisor = stepLocalFrame >= 32;
-	const divisorProgress = spring({
-		frame: Math.max(0, stepLocalFrame - 32),
-		fps,
-		config: { damping: 16, stiffness: 160 },
-	});
-
-	const xorBitsRevealed =
-		stepLocalFrame < 72
+	const popIn = (start: number) =>
+		f < start
 			? 0
-			: Math.min(4, Math.floor((stepLocalFrame - 72) / 11) + 1);
+			: spring({
+					frame: f - start,
+					fps,
+					config: { damping: 16, stiffness: 170 },
+				});
 
-	const showBringDown = stepLocalFrame >= 120;
-	const bringDownProgress = interpolate(stepLocalFrame, [120, 146], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeOutCubic,
-	});
+	const dropProg = (start: number, dur = 28) =>
+		interpolate(f, [start, start + dur], [0, 1], {
+			extrapolateLeft: "clamp",
+			extrapolateRight: "clamp",
+			easing: easeInOutCubic,
+		});
 
-	const isFinalFcsReveal = activeStepIdx === 5 && stepLocalFrame >= 120;
-	const fcsPulse = spring({
-		frame: Math.max(0, stepLocalFrame - 122),
-		fps,
-		config: { damping: 12, stiffness: 150 },
-	});
-
-	// Steps rendered in the vertical board for this chapter (3 steps -> zero overflow!)
-	const visibleStepIndices = [
-		startStepIndex,
-		startStepIndex + 1,
-		startStepIndex + 2,
+	// Quotient bits at col 3..8: [1, 1, 0, 1, 0, 1]
+	const qReveal: Array<{ col: number; bit: number; start: number; isZeroSkip?: boolean }> = [
+		{ col: 3, bit: 1, start: 32 },
+		{ col: 4, bit: 1, start: 245 },
+		{ col: 5, bit: 0, start: 405, isZeroSkip: true },
+		{ col: 6, bit: 1, start: 545 },
+		{ col: 7, bit: 0, start: 705, isZeroSkip: true },
+		{ col: 8, bit: 1, start: 845 },
 	];
 
-	// Helper to compute x-offset for a 9-column grid cell (0..8)
-	const colLeft = (col: number): number => col * (CELL_W + CELL_GAP);
+	// Active subtle pale highlight band coordinates
+	let activeBand: { top: number; height: number; leftCol: number; cols: number; color?: string } | null =
+		null;
+	if (f < 160) {
+		activeBand = { top: Y_DIVIDEND - 2, height: 74, leftCol: 0, cols: 4 };
+	} else if (f < 240) {
+		activeBand = { top: Y_R1_REM - 2, height: ROW_H + 4, leftCol: 1, cols: 4 };
+	} else if (f < 375) {
+		activeBand = { top: Y_R1_REM - 2, height: 74, leftCol: 1, cols: 4 };
+	} else if (f < 540) {
+		activeBand = { top: Y_R2_REM - 2, height: ROW_H + 4, leftCol: 3, cols: 4 };
+	} else if (f < 675) {
+		activeBand = { top: Y_R2_REM - 2, height: 74, leftCol: 3, cols: 4 };
+	} else if (f < 840) {
+		activeBand = { top: Y_R3_REM - 2, height: ROW_H + 4, leftCol: 5, cols: 4 };
+	} else if (f < 990) {
+		activeBand = { top: Y_R3_REM - 2, height: 74, leftCol: 5, cols: 4 };
+	} else {
+		activeBand = {
+			top: Y_R4_REM - 2,
+			height: ROW_H + 4,
+			leftCol: 6,
+			cols: 3,
+			color: C.emeraldTint,
+		};
+	}
+
+	// Inline scratch-paper annotations on the right side of the active rows
+	const r2SkipCalloutOp = f >= 390 && f < 540 ? fadeIn(390, 14) : f >= 540 ? 0.55 : 0;
+	const r3SkipCalloutOp = f >= 690 && f < 840 ? fadeIn(690, 14) : f >= 840 ? 0.55 : 0;
+	const fcsBadgePop = popIn(965);
 
 	return (
 		<div
@@ -979,594 +1256,486 @@ const LongDivisionStage: React.FC<LongDivisionStageProps> = ({
 				boxSizing: "border-box",
 			}}
 		>
-			{/* LEFT COLUMN (60%): VERTICAL LONG-DIVISION BOARD */}
+			{/* LEFT COLUMN (61%): AUTHENTIC 1-PAGE SCRATCH PAPER */}
 			<Card
-				title={
-					startStepIndex === 0
-						? "模 2 异或长除法竖式（第 1 ~ 3 步）"
-						: "模 2 异或长除法竖式（第 4 ~ 6 步 → 得 FCS）"
-				}
-				badge={`Step ${activeStep.stepNum} / 6`}
-				badgeColor={isFinalFcsReveal ? C.emerald : C.sky}
-				badgeBg={isFinalFcsReveal ? C.emeraldBg : C.skyBg}
-				accentLeft={isFinalFcsReveal ? C.emerald : C.sky}
-				style={{ flex: "0 0 60%", height: "100%" }}
+				title="考场草稿纸：模 2 异或长除法竖式（完整一页）"
+				badge={f < 540 ? "前两轮 · 商 1 1 0" : f < 990 ? "后两轮 · 商 1 0 1" : "商 110101 · 余 001"}
+				badgeColor={f >= 965 ? C.emerald : C.sky}
+				badgeBg={f >= 965 ? C.emeraldBg : C.skyBg}
+				accentLeft={f >= 965 ? C.emerald : C.sky}
+				style={{
+					flex: "0 0 61%",
+					minHeight: 0,
+					background: C.paper,
+				}}
 			>
-				{/* Column Index Guide + Quotient Row + Dividend Row */}
+				{/* Subtle ruled scratch-paper canvas */}
 				<div
 					style={{
-						background: C.bg,
-						border: `1.5px solid ${C.border}`,
-						borderRadius: 10,
-						padding: "10px 14px",
+						position: "relative",
 						flex: 1,
-						display: "flex",
-						flexDirection: "column",
+						minHeight: 0,
+						backgroundImage:
+							"radial-gradient(#CBD5E1 0.8px, transparent 0.8px)",
+						backgroundSize: "18px 18px",
+						borderRadius: 8,
+						border: `1px solid ${C.border}`,
+						backgroundColor: C.paper,
 						overflow: "hidden",
 					}}
 				>
-					{/* Fixed Top Header of Long Division: Divisor + Quotient + Dividend */}
-					<div style={{ display: "flex", alignItems: "flex-end", flexShrink: 0 }}>
-						{/* Left gutter for divisor "1101 )" */}
+					{/* Soft pale highlight band for active XOR / drop row */}
+					{activeBand && (
 						<div
 							style={{
-								width: 112,
-								flexShrink: 0,
-								display: "flex",
-								flexDirection: "column",
-								alignItems: "flex-end",
-								paddingRight: 10,
-								boxSizing: "border-box",
+								position: "absolute",
+								left: colX(activeBand.leftCol) - 6,
+								top: activeBand.top,
+								width: activeBand.cols * COL_W + 12,
+								height: activeBand.height,
+								borderRadius: 6,
+								background: activeBand.color ?? C.skyTint,
+							}}
+						/>
+					)}
+
+					{/* Vertical dashed drop arrows (SVG overlay) */}
+					<svg
+						width="100%"
+						height="100%"
+						style={{
+							position: "absolute",
+							inset: 0,
+							pointerEvents: "none",
+						}}
+					>
+						<VerticalDropArrow
+							col={4}
+							targetRowTop={Y_R1_REM}
+							progress={dropProg(162, 30)}
+							active={f >= 162 && f < 245}
+						/>
+						<VerticalDropArrow
+							col={5}
+							targetRowTop={Y_R2_REM}
+							progress={dropProg(378, 26)}
+							active={f >= 378 && f < 455}
+						/>
+						<VerticalDropArrow
+							col={6}
+							targetRowTop={Y_R2_REM}
+							progress={dropProg(458, 28)}
+							active={f >= 458 && f < 545}
+						/>
+						<VerticalDropArrow
+							col={7}
+							targetRowTop={Y_R3_REM}
+							progress={dropProg(678, 26)}
+							active={f >= 678 && f < 755}
+						/>
+						<VerticalDropArrow
+							col={8}
+							targetRowTop={Y_R3_REM}
+							progress={dropProg(758, 28)}
+							active={f >= 758 && f < 845}
+						/>
+					</svg>
+
+					{/* QUOTIENT LABEL + DIGITS (col 3..8) */}
+					<div
+						style={{
+							position: "absolute",
+							left: 16,
+							top: Y_QUOTIENT + 8,
+							fontSize: 12,
+							fontWeight: 700,
+							color: C.textMuted,
+						}}
+					>
+						商 Q
+					</div>
+					{qReveal.map((q) => {
+						const p = popIn(q.start);
+						if (p <= 0.01) return null;
+						return (
+							<DraftDigit
+								key={`q-${q.col}`}
+								col={q.col}
+								top={Y_QUOTIENT}
+								value={q.bit}
+								color={q.isZeroSkip ? C.sky : C.indigoDark}
+								opacity={p}
+								scale={0.75 + 0.25 * p}
+								underlineColor={q.isZeroSkip ? C.sky : undefined}
+							/>
+						);
+					})}
+
+					{/* HORIZONTAL DIVISION BAR ABOVE DIVIDEND */}
+					<div
+						style={{
+							position: "absolute",
+							left: colX(0) - 6,
+							top: Y_TOP_BAR,
+							width: 9 * COL_W + 12,
+							height: 2,
+							background: C.lineDark,
+						}}
+					/>
+
+					{/* DIVISOR "1101 )" TO THE LEFT OF DIVIDEND */}
+					<div
+						style={{
+							position: "absolute",
+							left: 18,
+							top: Y_DIVIDEND,
+							width: LEFT_GUTTER - 24,
+							height: ROW_H,
+							display: "flex",
+							alignItems: "center",
+							justifyContent: "flex-end",
+							gap: 8,
+							fontFamily: FONT_MONO,
+							fontSize: 23,
+							fontWeight: 800,
+							color: C.amberDark,
+							lineHeight: 1,
+						}}
+					>
+						<span style={{ letterSpacing: "0.08em" }}>1101</span>
+						<span
+							style={{
+								color: C.lineDark,
+								fontSize: 28,
+								fontWeight: 500,
+								transform: "translateY(-1px)",
 							}}
 						>
-							<span
-								style={{
-									fontSize: 10.5,
-									fontWeight: 700,
-									color: C.textMuted,
-									marginBottom: 4,
-								}}
-							>
-								商 Q (6位)
-							</span>
-							<div
-								style={{
-									height: 34,
-									display: "flex",
-									alignItems: "center",
-									gap: 6,
-								}}
-							>
-								<span
-									style={{
-										fontFamily: FONT_MONO,
-										fontSize: 17,
-										fontWeight: 900,
-										color: C.amber,
-										background: C.amberBg,
-										border: `1.5px solid ${C.amber}`,
-										padding: "2px 8px",
-										borderRadius: 6,
-									}}
-								>
-									1101
-								</span>
-								<span
-									style={{
-										fontFamily: FONT_MONO,
-										fontSize: 22,
-										fontWeight: 400,
-										color: C.textSecondary,
-									}}
-								>
-									)
-								</span>
-							</div>
-						</div>
-
-						{/* 9-column aligned header: Quotient on top, division bar, 9-bit Dividend */}
-						<div style={{ position: "relative", width: 9 * CELL_W + 8 * CELL_GAP }}>
-							{/* Quotient Row (aligned above cols 3..8) */}
-							<div
-								style={{
-									display: "flex",
-									gap: CELL_GAP,
-									marginBottom: 4,
-									height: 26,
-								}}
-							>
-								{PADDED_BITS.map((_, col) => {
-									const qIdx = col - 3; // cols 3..8 hold quotient bits 0..5
-									if (qIdx < 0) {
-										return (
-											<div
-												key={`q-empty-${col}`}
-												style={{
-													width: CELL_W,
-													height: 26,
-													display: "flex",
-													alignItems: "center",
-													justifyContent: "center",
-													fontSize: 10,
-													fontFamily: FONT_MONO,
-													color: C.textMuted,
-												}}
-											>
-												{col}
-											</div>
-										);
-									}
-									const isKnown =
-										qIdx < activeStepIdx ||
-										(qIdx === activeStepIdx && showDivisor);
-									const isCurrent = qIdx === activeStepIdx && showDivisor;
-									const qBit = DIVISION_STEPS[qIdx].quotientBit;
-									return (
-										<div
-											key={`q-${col}`}
-											style={{
-												width: CELL_W,
-												height: 26,
-												borderRadius: 6,
-												background: isCurrent
-													? C.skyBg
-													: isKnown
-														? C.indigoBg
-														: C.cardAlt,
-												border: `1.5px solid ${
-													isCurrent
-														? C.sky
-														: isKnown
-															? C.indigo
-															: C.border
-												}`,
-												color: isCurrent
-													? C.sky
-													: isKnown
-														? C.indigo
-														: C.textMuted,
-												fontFamily: FONT_MONO,
-												fontSize: 15,
-												fontWeight: 900,
-												display: "flex",
-												alignItems: "center",
-												justifyContent: "center",
-												transform: isCurrent
-													? `scale(${0.8 + 0.2 * divisorProgress})`
-													: "scale(1)",
-											}}
-										>
-											{isKnown ? qBit : "·"}
-										</div>
-									);
-								})}
-							</div>
-
-							{/* Horizontal Division Bar */}
-							<div
-								style={{
-									height: 2.5,
-									background: C.textPrimary,
-									borderRadius: 2,
-									marginBottom: 4,
-								}}
-							/>
-
-							{/* 9-bit Dividend Row: 101001 (Indigo) + 000 (Amber) */}
-							<div style={{ display: "flex", gap: CELL_GAP, height: 34 }}>
-								{PADDED_BITS.map((b, col) => {
-									const isPad = col >= 6;
-									const isBringDownSource =
-										showBringDown && activeStep.bringDownCol === col;
-									const isConsumed =
-										col < activeStep.colStart + 4 &&
-										!(startStepIndex === 0 && activeStepIdx === 0 && col < 4);
-									return (
-										<div
-											key={`div-${col}`}
-											style={{
-												width: CELL_W,
-												height: 34,
-												borderRadius: 7,
-												background: isBringDownSource
-													? C.skyBg
-													: isPad
-														? C.amberBg
-														: C.indigoBg,
-												border: `1.5px solid ${
-													isBringDownSource
-														? C.sky
-														: isPad
-															? C.amber
-															: C.indigo
-												}`,
-												color: isBringDownSource
-													? C.sky
-													: isPad
-														? C.amber
-														: C.indigo,
-												fontFamily: FONT_MONO,
-												fontSize: 17,
-												fontWeight: 900,
-												display: "flex",
-												alignItems: "center",
-												justifyContent: "center",
-												opacity: isConsumed && !isBringDownSource ? 0.65 : 1,
-												boxShadow: isBringDownSource
-													? `0 0 0 3px ${C.sky}35`
-													: "none",
-											}}
-										>
-											{b}
-										</div>
-									);
-								})}
-							</div>
-						</div>
+							)
+						</span>
 					</div>
 
-					{/* Carry-over banner for Chapter 03 so Steps 1..3 don't cause overflow */}
-					{startStepIndex === 3 && (
+					{/* DIVIDEND DIGITS (col 0..8): 1 0 1 0 0 1 [0 0 0] */}
+					{PADDED_BITS.map((b, idx) => (
+						<DraftDigit
+							key={`div-${idx}`}
+							col={idx}
+							top={Y_DIVIDEND}
+							value={b}
+							color={idx < 6 ? C.textPrimary : C.amber}
+						/>
+					))}
+
+					{/* Thin amber bracket under col 6..8 ("补 3 个 0") in empty space right below dividend */}
+					<div
+						style={{
+							position: "absolute",
+							left: colX(6) + 2,
+							top: Y_DIVIDEND + ROW_H + 1,
+							width: 3 * COL_W - 4,
+							opacity: f < 455 ? 0.95 : 0.3,
+						}}
+					>
+						<UnderBracket color={C.amber} label="补 3 个 0" />
+					</div>
+
+					{/* ==================== ROUND 1 (col 0..3) ==================== */}
+					{f >= 35 && (
+						<>
+							{DIVISOR_BITS.map((b, i) => (
+								<DraftDigit
+									key={`r1-d-${i}`}
+									col={0 + i}
+									top={Y_R1_DIV}
+									value={b}
+									color={C.amberDark}
+									opacity={fadeIn(35, 16)}
+								/>
+							))}
+							<div
+								style={{
+									position: "absolute",
+									left: colX(0),
+									top: Y_R1_LINE,
+									width: 4 * COL_W * fadeIn(52, 16),
+									height: 1.5,
+									background: C.lineMid,
+								}}
+							/>
+						</>
+					)}
+
+					{/* Round 1 Remainder (col 1..3 = 1 1 1) + Dropped D[4] (col 4 = 0) */}
+					{f >= 92 &&
+						[1, 1, 1].map((b, i) => (
+							<DraftDigit
+								key={`r1-r-${i}`}
+								col={1 + i}
+								top={Y_R1_REM}
+								value={b}
+								color={C.textPrimary}
+								opacity={fadeIn(92 + i * 8, 14)}
+							/>
+						))}
+					{f >= 184 && (
+						<DraftDigit
+							col={4}
+							top={Y_R1_REM}
+							value={0}
+							color={C.sky}
+							opacity={popIn(184)}
+							scale={0.8 + 0.2 * popIn(184)}
+						/>
+					)}
+
+					{/* ==================== ROUND 2 (col 1..4) ==================== */}
+					{f >= 248 && (
+						<>
+							{DIVISOR_BITS.map((b, i) => (
+								<DraftDigit
+									key={`r2-d-${i}`}
+									col={1 + i}
+									top={Y_R2_DIV}
+									value={b}
+									color={C.amberDark}
+									opacity={fadeIn(248, 16)}
+								/>
+							))}
+							<div
+								style={{
+									position: "absolute",
+									left: colX(1),
+									top: Y_R2_LINE,
+									width: 4 * COL_W * fadeIn(264, 16),
+									height: 1.5,
+									background: C.lineMid,
+								}}
+							/>
+						</>
+					)}
+
+					{/* Round 2 Remainder (col 3..4 = 1 1) + Drop D[5]=1 + Drop D[6]=0 */}
+					{f >= 308 &&
+						[1, 1].map((b, i) => (
+							<DraftDigit
+								key={`r2-r-${i}`}
+								col={3 + i}
+								top={Y_R2_REM}
+								value={b}
+								color={C.textPrimary}
+								opacity={fadeIn(308 + i * 8, 14)}
+							/>
+						))}
+					{f >= 398 && (
+						<DraftDigit
+							col={5}
+							top={Y_R2_REM}
+							value={1}
+							color={C.sky}
+							opacity={popIn(398)}
+							scale={0.8 + 0.2 * popIn(398)}
+						/>
+					)}
+					{f >= 480 && (
+						<DraftDigit
+							col={6}
+							top={Y_R2_REM}
+							value={0}
+							color={C.amber}
+							opacity={popIn(480)}
+							scale={0.8 + 0.2 * popIn(480)}
+						/>
+					)}
+					{r2SkipCalloutOp > 0.01 && (
 						<div
 							style={{
-								marginTop: 8,
-								marginLeft: 112,
-								padding: "4px 10px",
-								borderRadius: 7,
-								background: C.cardAlt,
-								border: `1px dashed ${C.borderStrong}`,
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "space-between",
+								position: "absolute",
+								left: colX(7) + 8,
+								top: Y_R2_REM + 6,
+								opacity: r2SkipCalloutOp,
 								fontSize: 11.5,
-								color: C.textSecondary,
-								flexShrink: 0,
+								fontWeight: 700,
+								color: C.sky,
+								whiteSpace: "nowrap",
 							}}
 						>
-							<span>
-								⋮ 第 1~3 步已完成（已得商{" "}
-								<strong style={{ fontFamily: FONT_MONO, color: C.indigo }}>
-									110
-								</strong>
-								），拉下第 6 位补零{" "}
-								<strong style={{ fontFamily: FONT_MONO, color: C.amber }}>0</strong>
-							</span>
-							<span
-								style={{
-									fontFamily: FONT_MONO,
-									fontWeight: 800,
-									color: C.sky,
-								}}
-							>
-								续算窗口 → 1110
-							</span>
+							← 111 不够4位，商0再拉0
 						</div>
 					)}
 
-					{/* Vertical Steps Body (3 steps max per chapter -> strictly fits!) */}
+					{/* ==================== ROUND 3 (col 3..6) ==================== */}
+					{f >= 548 && (
+						<>
+							{DIVISOR_BITS.map((b, i) => (
+								<DraftDigit
+									key={`r3-d-${i}`}
+									col={3 + i}
+									top={Y_R3_DIV}
+									value={b}
+									color={C.amberDark}
+									opacity={fadeIn(548, 16)}
+								/>
+							))}
+							<div
+								style={{
+									position: "absolute",
+									left: colX(3),
+									top: Y_R3_LINE,
+									width: 4 * COL_W * fadeIn(564, 16),
+									height: 1.5,
+									background: C.lineMid,
+								}}
+							/>
+						</>
+					)}
+
+					{/* Round 3 Remainder (col 5..6 = 1 1) + Drop D[7]=0 + Drop D[8]=0 */}
+					{f >= 608 &&
+						[1, 1].map((b, i) => (
+							<DraftDigit
+								key={`r3-r-${i}`}
+								col={5 + i}
+								top={Y_R3_REM}
+								value={b}
+								color={C.textPrimary}
+								opacity={fadeIn(608 + i * 8, 14)}
+							/>
+						))}
+					{f >= 698 && (
+						<DraftDigit
+							col={7}
+							top={Y_R3_REM}
+							value={0}
+							color={C.amber}
+							opacity={popIn(698)}
+							scale={0.8 + 0.2 * popIn(698)}
+						/>
+					)}
+					{f >= 780 && (
+						<DraftDigit
+							col={8}
+							top={Y_R3_REM}
+							value={0}
+							color={C.amber}
+							opacity={popIn(780)}
+							scale={0.8 + 0.2 * popIn(780)}
+						/>
+					)}
+					{r3SkipCalloutOp > 0.01 && (
+						<div
+							style={{
+								position: "absolute",
+								left: colX(9) + 6,
+								top: Y_R3_REM + 6,
+								opacity: r3SkipCalloutOp,
+								fontSize: 11.5,
+								fontWeight: 700,
+								color: C.sky,
+								whiteSpace: "nowrap",
+							}}
+						>
+							← 110 商0再拉0
+						</div>
+					)}
+
+					{/* ==================== ROUND 4 (col 5..8) ==================== */}
+					{f >= 848 && (
+						<>
+							{DIVISOR_BITS.map((b, i) => (
+								<DraftDigit
+									key={`r4-d-${i}`}
+									col={5 + i}
+									top={Y_R4_DIV}
+									value={b}
+									color={C.amberDark}
+									opacity={fadeIn(848, 16)}
+								/>
+							))}
+							<div
+								style={{
+									position: "absolute",
+									left: colX(5),
+									top: Y_R4_LINE,
+									width: 4 * COL_W * fadeIn(864, 16),
+									height: 1.5,
+									background: C.lineMid,
+								}}
+							/>
+						</>
+					)}
+
+					{/* Final 3-bit Remainder (col 6..8 = 0 0 1) in Emerald */}
+					{f >= 912 &&
+						FCS_BITS.map((b, i) => (
+							<DraftDigit
+								key={`r4-fcs-${i}`}
+								col={6 + i}
+								top={Y_R4_REM}
+								value={b}
+								color={C.emerald}
+								weight={900}
+								opacity={fadeIn(912 + i * 10, 14)}
+								underlineColor={f >= 965 ? C.emerald : undefined}
+							/>
+						))}
+
+					{/* Clean Emerald FCS callout pill right beside final remainder */}
+					{f >= 965 && (
+						<div
+							style={{
+								position: "absolute",
+								left: colX(9) + 10,
+								top: Y_R4_REM + 4,
+								opacity: clamp01(fcsBadgePop),
+								transform: `scale(${0.85 + 0.15 * fcsBadgePop})`,
+								display: "inline-flex",
+								alignItems: "center",
+								gap: 5,
+								padding: "4px 10px",
+								borderRadius: 999,
+								background: C.emeraldBg,
+								border: `1.5px solid ${C.emerald}`,
+								color: C.emerald,
+								fontFamily: FONT_MONO,
+								fontSize: 12.5,
+								fontWeight: 900,
+								whiteSpace: "nowrap",
+							}}
+						>
+							← FCS = 001
+						</div>
+					)}
+
+					{/* Subtle column legend at bottom-left of scratch paper */}
 					<div
 						style={{
-							marginTop: 8,
+							position: "absolute",
+							left: 16,
+							bottom: 10,
 							display: "flex",
-							flexDirection: "column",
-							gap: 7,
-							flex: 1,
-							minHeight: 0,
+							alignItems: "center",
+							gap: 14,
+							fontSize: 11.5,
+							color: C.textSecondary,
 						}}
 					>
-						{visibleStepIndices.map((sIdx) => {
-							const step = DIVISION_STEPS[sIdx];
-							const isPast = sIdx < activeStepIdx;
-							const isCurrent = sIdx === activeStepIdx;
-							const isFuture = sIdx > activeStepIdx;
-							if (isFuture) return null;
-
-							const showStepDivisor = isPast || (isCurrent && showDivisor);
-							const stepXorCount = isPast ? 4 : xorBitsRevealed;
-							const stepBringDone = isPast || (isCurrent && showBringDown);
-							const isLastStep = sIdx === 5;
-							const leftPx = colLeft(step.colStart);
-
-							return (
-								<div
-									key={`step-block-${step.stepNum}`}
-									style={{
-										display: "flex",
-										flexDirection: "column",
-										gap: 3,
-										opacity: isPast ? 0.82 : 1,
-									}}
-								>
-									{/* Row A: Current 4-bit window (skipped for Step 1 since it sits in Dividend row, shown for Steps 2..6) */}
-									{step.stepNum > 1 && (
-										<div style={{ display: "flex", alignItems: "center", height: ROW_H }}>
-											<div
-												style={{
-													width: 112,
-													flexShrink: 0,
-													paddingRight: 10,
-													textAlign: "right",
-													fontSize: 11,
-													fontWeight: 800,
-													fontFamily: FONT_MONO,
-													color: isCurrent ? C.sky : C.textMuted,
-													boxSizing: "border-box",
-												}}
-											>
-												Step {step.stepNum} 窗口
-											</div>
-											<div style={{ position: "relative", height: ROW_H, flex: 1 }}>
-												<div
-													style={{
-														position: "absolute",
-														left: leftPx,
-														display: "flex",
-														gap: CELL_GAP,
-													}}
-												>
-													{step.windowBits.map((bit, bIdx) => {
-														const isLeading = bIdx === 0;
-														const isBrought = bIdx === 3;
-														return (
-															<div
-																key={`win-${step.stepNum}-${bIdx}`}
-																style={{
-																	width: CELL_W,
-																	height: ROW_H,
-																	borderRadius: 5,
-																	background:
-																		isCurrent && isLeading
-																			? bit === 1
-																				? C.indigoBg
-																				: C.cardAlt
-																			: isBrought
-																				? C.amberBg
-																				: C.card,
-																	border: `1.5px solid ${
-																		isCurrent && isLeading
-																			? bit === 1
-																				? C.indigo
-																				: C.textSecondary
-																			: isBrought
-																				? C.amber
-																				: C.border
-																	}`,
-																	color: isBrought
-																		? C.amber
-																		: C.textPrimary,
-																	fontFamily: FONT_MONO,
-																	fontSize: 15,
-																	fontWeight: 800,
-																	display: "flex",
-																	alignItems: "center",
-																	justifyContent: "center",
-																}}
-															>
-																{bit}
-															</div>
-														);
-													})}
-												</div>
-											</div>
-										</div>
-									)}
-
-									{/* Row B: Aligned XOR Operand (1101 or 0000) */}
-									{showStepDivisor && (
-										<div
-											style={{
-												display: "flex",
-												alignItems: "center",
-												height: ROW_H,
-												opacity: isCurrent ? clamp01(divisorProgress) : 1,
-											}}
-										>
-											<div
-												style={{
-													width: 112,
-													flexShrink: 0,
-													paddingRight: 10,
-													textAlign: "right",
-													fontSize: 11,
-													fontWeight: 800,
-													fontFamily: FONT_MONO,
-													color:
-														step.quotientBit === 1 ? C.amber : C.textMuted,
-													boxSizing: "border-box",
-												}}
-											>
-												{step.stepNum === 1 ? "Step 1 " : ""}⊕{" "}
-												{step.quotientBit === 1 ? "P(商1)" : "0(商0)"}
-											</div>
-											<div style={{ position: "relative", height: ROW_H, flex: 1 }}>
-												<div
-													style={{
-														position: "absolute",
-														left: leftPx,
-														display: "flex",
-														gap: CELL_GAP,
-														borderBottom: `2px solid ${
-															isCurrent ? C.sky : C.borderStrong
-														}`,
-														paddingBottom: 2,
-													}}
-												>
-													{step.xorOperand.map((bit, bIdx) => (
-														<div
-															key={`op-${step.stepNum}-${bIdx}`}
-															style={{
-																width: CELL_W,
-																height: ROW_H - 3,
-																borderRadius: 5,
-																background:
-																	step.quotientBit === 1
-																		? C.amberBg
-																		: C.cardAlt,
-																color:
-																	step.quotientBit === 1
-																		? C.amber
-																		: C.textMuted,
-																fontFamily: FONT_MONO,
-																fontSize: 15,
-																fontWeight: 800,
-																display: "flex",
-																alignItems: "center",
-																justifyContent: "center",
-															}}
-														>
-															{bit}
-														</div>
-													))}
-												</div>
-											</div>
-										</div>
-									)}
-
-									{/* Row C: XOR Result + Bring-down arrow (or Final FCS) */}
-									{stepXorCount > 0 && (
-										<div style={{ display: "flex", alignItems: "center", height: ROW_H + 2 }}>
-											<div
-												style={{
-													width: 112,
-													flexShrink: 0,
-													paddingRight: 10,
-													textAlign: "right",
-													fontSize: 11,
-													fontWeight: 800,
-													fontFamily: FONT_MONO,
-													color:
-														isLastStep && stepBringDone
-															? C.emerald
-															: C.rose,
-													boxSizing: "border-box",
-												}}
-											>
-												{isLastStep && stepBringDone ? "FCS 余数" : "异或结果"}
-											</div>
-											<div style={{ position: "relative", height: ROW_H + 2, flex: 1 }}>
-												<div
-													style={{
-														position: "absolute",
-														left: leftPx,
-														display: "flex",
-														gap: CELL_GAP,
-														alignItems: "center",
-													}}
-												>
-													{step.xorResult.map((bit, bIdx) => {
-														const visible = bIdx < stepXorCount;
-														const isDroppedLead = bIdx === 0 && stepBringDone;
-														const isFcsBit =
-															isLastStep && stepBringDone && bIdx >= 1;
-														return (
-															<div
-																key={`res-${step.stepNum}-${bIdx}`}
-																style={{
-																	width: CELL_W,
-																	height: ROW_H,
-																	borderRadius: 5,
-																	background: isFcsBit
-																		? C.emeraldBg
-																		: isDroppedLead
-																			? "transparent"
-																			: bit === 1
-																				? C.roseBg
-																				: C.cardAlt,
-																	border: isFcsBit
-																		? `2px solid ${C.emerald}`
-																		: isDroppedLead
-																			? `1px dashed ${C.borderStrong}`
-																			: `1.5px solid ${
-																					bit === 1 ? C.rose : C.border
-																				}`,
-																	color: isFcsBit
-																		? C.emerald
-																		: isDroppedLead
-																			? C.textMuted
-																			: bit === 1
-																				? C.rose
-																				: C.textSecondary,
-																	fontFamily: FONT_MONO,
-																	fontSize: 15,
-																	fontWeight: 900,
-																	display: "flex",
-																	alignItems: "center",
-																	justifyContent: "center",
-																	opacity: visible
-																		? isDroppedLead
-																			? 0.4
-																			: 1
-																		: 0,
-																	transform: isFcsBit
-																		? `scale(${0.85 + 0.15 * fcsPulse})`
-																		: "scale(1)",
-																	boxShadow: isFcsBit
-																		? `0 0 0 3px ${C.emerald}30`
-																		: "none",
-																}}
-															>
-																{bit}
-															</div>
-														);
-													})}
-
-													{/* Animated Bring-down bit cell for Steps 1..5 */}
-													{!isLastStep && stepBringDone && step.bringDownBit !== null && (
-														<div
-															style={{
-																width: CELL_W,
-																height: ROW_H,
-																borderRadius: 5,
-																background: C.skyBg,
-																border: `1.5px solid ${C.sky}`,
-																color: C.sky,
-																fontFamily: FONT_MONO,
-																fontSize: 14,
-																fontWeight: 900,
-																display: "flex",
-																alignItems: "center",
-																justifyContent: "center",
-																gap: 2,
-																opacity: isCurrent ? bringDownProgress : 1,
-																transform: isCurrent
-																	? `translateY(${(1 - bringDownProgress) * -14}px)`
-																	: "none",
-															}}
-														>
-															<span style={{ fontSize: 11 }}>↓</span>
-															<span>{step.bringDownBit}</span>
-														</div>
-													)}
-
-													{/* Final FCS Badge on Step 6 */}
-													{isLastStep && stepBringDone && (
-														<div
-															style={{
-																marginLeft: 6,
-																opacity: clamp01(fcsPulse),
-																transform: `scale(${0.85 + 0.15 * fcsPulse})`,
-															}}
-														>
-															<Badge
-																text="FCS = 001 ✓"
-																color={C.emerald}
-																bg={C.emeraldBg}
-																mono
-															/>
-														</div>
-													)}
-												</div>
-											</div>
-										</div>
-									)}
-								</div>
-							);
-						})}
+						<span>
+							<strong style={{ color: C.textPrimary }}>黑字</strong> 原始数据/余数
+						</span>
+						<span>
+							<strong style={{ color: C.amberDark }}>橙字</strong> 除数/补零
+						</span>
+						<span>
+							<strong style={{ color: C.sky }}>蓝字</strong> 拉下位/商 0
+						</span>
+						<span>
+							<strong style={{ color: C.emerald }}>绿字</strong> 3位余数 FCS
+						</span>
 					</div>
 				</div>
 			</Card>
 
-			{/* RIGHT COLUMN (40%): LIVE XOR MICROSCOPE + STEP EXPLANATION + QUOTIENT */}
+			{/* RIGHT COLUMN (39%): CLEAN XOR INSPECTOR & STEP GUIDE */}
 			<div
 				style={{
 					flex: 1,
@@ -1576,245 +1745,232 @@ const LongDivisionStage: React.FC<LongDivisionStageProps> = ({
 					minHeight: 0,
 				}}
 			>
-				{/* 1. Live 4-bit XOR Microscope */}
+				{/* TOP CARD: COMPACT PLAIN MONOSPACE XOR CHECK (NO 4 SUB-CARDS!) */}
 				<Card
-					title={`第 ${activeStep.stepNum} 步按位异或放大镜`}
-					badge={activeStep.quotientBit === 1 ? "首位=1 ⇒ 商1" : "首位=0 ⇒ 商0"}
-					badgeColor={activeStep.quotientBit === 1 ? C.sky : C.textSecondary}
-					badgeBg={activeStep.quotientBit === 1 ? C.skyBg : C.cardAlt}
-					accentLeft={C.sky}
+					title="当前异或核对"
+					badge={info.roundLabel}
+					badgeColor={info.isFinal ? C.emerald : C.indigo}
+					badgeBg={info.isFinal ? C.emeraldBg : C.indigoBg}
+					accentLeft={info.isFinal ? C.emerald : C.indigo}
 				>
 					<div
 						style={{
-							display: "grid",
-							gridTemplateColumns: "repeat(4, 1fr)",
-							gap: 8,
+							background: C.paper,
+							border: `1px solid ${C.border}`,
+							borderRadius: 9,
+							padding: "12px 18px",
+							display: "flex",
+							flexDirection: "column",
+							alignItems: "center",
+							gap: 4,
 						}}
 					>
-						{[0, 1, 2, 3].map((i) => {
-							const a = activeStep.windowBits[i];
-							const b = activeStep.xorOperand[i];
-							const r = activeStep.xorResult[i];
-							const revealed = i < xorBitsRevealed;
-							const isActiveBit = i === xorBitsRevealed - 1 && stepLocalFrame < 120;
-							return (
+						{/* Top operand */}
+						<div style={{ display: "flex", alignItems: "center" }}>
+							<div style={{ width: 28 }} />
+							{info.topBits.map((b, i) => (
 								<div
-									key={`micro-${i}`}
+									key={`xt-${i}`}
 									style={{
-										background: isActiveBit
-											? C.skyBg
-											: revealed
-												? r === 1
-													? C.roseBg
-													: C.bg
-												: C.bg,
-										border: `1.5px solid ${
-											isActiveBit
-												? C.sky
-												: revealed && r === 1
-													? C.rose
-													: C.border
-										}`,
-										borderRadius: 9,
-										padding: "7px 4px",
-										display: "flex",
-										flexDirection: "column",
-										alignItems: "center",
-										gap: 3,
+										width: 38,
+										textAlign: "center",
 										fontFamily: FONT_MONO,
+										fontSize: 26,
+										fontWeight: 800,
+										color: C.textPrimary,
+										lineHeight: 1.25,
 									}}
 								>
-									<span
-										style={{
-											fontSize: 10,
-											color: C.textMuted,
-											fontWeight: 700,
-										}}
-									>
-										位 {activeStep.colStart + i}
-									</span>
-									<span
-										style={{
-											fontSize: 16,
-											fontWeight: 900,
-											color: C.indigo,
-										}}
-									>
-										{a}
-									</span>
-									<span
-										style={{
-											fontSize: 11,
-											color: C.textMuted,
-											lineHeight: 1,
-										}}
-									>
-										⊕
-									</span>
-									<span
-										style={{
-											fontSize: 16,
-											fontWeight: 900,
-											color: showDivisor
-												? activeStep.quotientBit === 1
-													? C.amber
-													: C.textMuted
-												: C.borderStrong,
-										}}
-									>
-										{showDivisor ? b : "?"}
-									</span>
-									<div
-										style={{
-											width: "70%",
-											height: 1.5,
-											background: C.borderStrong,
-											margin: "1px 0",
-										}}
-									/>
-									<span
-										style={{
-											fontSize: 17,
-											fontWeight: 900,
-											color: revealed
-												? r === 1
-													? C.rose
-													: C.textSecondary
-												: C.textMuted,
-										}}
-									>
-										{revealed ? r : "·"}
-									</span>
+									{b}
 								</div>
-							);
-						})}
+							))}
+						</div>
+
+						{/* XOR operator + Divisor */}
+						<div style={{ display: "flex", alignItems: "center" }}>
+							<div
+								style={{
+									width: 28,
+									textAlign: "center",
+									fontFamily: FONT_MONO,
+									fontSize: 20,
+									fontWeight: 800,
+									color: C.sky,
+								}}
+							>
+								⊕
+							</div>
+							{info.botBits.map((b, i) => (
+								<div
+									key={`xb-${i}`}
+									style={{
+										width: 38,
+										textAlign: "center",
+										fontFamily: FONT_MONO,
+										fontSize: 26,
+										fontWeight: 800,
+										color: C.amberDark,
+										lineHeight: 1.25,
+									}}
+								>
+									{b}
+								</div>
+							))}
+						</div>
+
+						{/* Crisp horizontal line */}
+						<div
+							style={{
+								width: 28 + 4 * 38,
+								height: 1.5,
+								background: C.lineMid,
+								margin: "2px 0",
+							}}
+						/>
+
+						{/* Result row */}
+						<div style={{ display: "flex", alignItems: "center" }}>
+							<div style={{ width: 28 }} />
+							{info.resBits.map((b, i) => {
+								const isLeadingZero = info.isFinal
+									? i === 0
+									: i === 0 || (i === 1 && info.resBits[1] === 0);
+								const resColor = !info.showResult
+									? C.borderStrong
+									: isLeadingZero
+										? C.textMuted
+										: info.isFinal
+											? C.emerald
+											: C.sky;
+								return (
+									<div
+										key={`xr-${i}`}
+										style={{
+											width: 38,
+											textAlign: "center",
+											fontFamily: FONT_MONO,
+											fontSize: 26,
+											fontWeight: 900,
+											color: resColor,
+											lineHeight: 1.25,
+											opacity: info.showResult
+												? isLeadingZero
+													? 0.45
+													: 1
+												: 0.3,
+										}}
+									>
+										{info.showResult ? b : "·"}
+									</div>
+								);
+							})}
+						</div>
+					</div>
+
+					<div
+						style={{
+							marginTop: 8,
+							fontSize: 12,
+							color: C.textSecondary,
+							textAlign: "center",
+						}}
+					>
+						同为 0、异为 1 · 灰色前导 0 在草稿纸中直接留空不写
 					</div>
 				</Card>
 
-				{/* 2. Current Step Explanation */}
+				{/* BOTTOM CARD: PLAIN CHINESE DRAFT STEP GUIDE */}
 				<Card
-					title="当前步骤推导说明"
-					badge={
-						activeStep.bringDownCol !== null
-							? `拉下第 ${activeStep.bringDownCol} 位`
-							: "计算结束"
-					}
-					badgeColor={activeStep.bringDownCol !== null ? C.indigo : C.emerald}
-					badgeBg={activeStep.bringDownCol !== null ? C.indigoBg : C.emeraldBg}
+					title="草稿步骤提示"
+					badge={info.stepBadge}
+					badgeColor={info.callout ? C.sky : C.indigo}
+					badgeBg={info.callout ? C.skyBg : C.indigoBg}
+					accentLeft={info.isFinal ? C.emerald : C.sky}
 					style={{ flex: 1, justifyContent: "space-between" }}
 				>
-					<div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+					<div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
 						<div
 							style={{
-								background: C.bg,
-								border: `1px solid ${C.border}`,
-								borderRadius: 8,
-								padding: "8px 11px",
-								fontSize: 12.5,
-								fontWeight: 700,
+								fontSize: 15,
+								fontWeight: 900,
 								color: C.textPrimary,
 								lineHeight: 1.45,
 							}}
 						>
-							{activeStep.reason}
+							{info.headline}
 						</div>
-
 						<div
 							style={{
-								background:
-									isFinalFcsReveal ? C.emeraldBg : C.skyBg,
-								border: `1px solid ${
-									isFinalFcsReveal ? C.emerald : C.sky
-								}55`,
-								borderRadius: 8,
-								padding: "8px 11px",
-								fontSize: 12.5,
-								fontWeight: 700,
-								color: isFinalFcsReveal ? C.emerald : C.sky,
-								lineHeight: 1.45,
-								opacity: stepLocalFrame >= 72 ? 1 : 0.45,
+								fontSize: 13,
+								color: C.textSecondary,
+								lineHeight: 1.6,
 							}}
 						>
-							{activeStep.actionText}
+							{info.detail}
 						</div>
+
+						{info.callout && (
+							<div
+								style={{
+									padding: "8px 12px",
+									borderRadius: 8,
+									background: info.isFinal ? C.emeraldBg : C.skyBg,
+									border: `1.5px solid ${info.isFinal ? C.emerald : C.sky}`,
+									color: info.isFinal ? C.emerald : C.sky,
+									fontSize: 12.5,
+									fontWeight: 800,
+								}}
+							>
+								{info.callout}
+							</div>
+						)}
 					</div>
 
-					{/* Quotient & FCS Status Bar */}
+					{/* Bottom clean monospace status bar (no digit boxes!) */}
 					<div
 						style={{
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "space-between",
-							gap: 8,
-							paddingTop: 8,
+							paddingTop: 10,
 							borderTop: `1px solid ${C.border}`,
+							fontFamily: FONT_MONO,
+							fontSize: 14,
+							fontWeight: 800,
 						}}
 					>
-						<div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-							<span
-								style={{
-									fontSize: 11.5,
-									fontWeight: 800,
-									color: C.textSecondary,
-								}}
-							>
-								商 Q：
+						<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+							<span style={{ color: C.textSecondary, fontFamily: FONT_SANS, fontSize: 12.5 }}>
+								商 Q =
 							</span>
-							{DIVISION_STEPS.map((st, idx) => {
-								const known =
-									idx < activeStepIdx ||
-									(idx === activeStepIdx && showDivisor);
-								const active = idx === activeStepIdx;
-								return (
-									<div
-										key={`q-pill-${idx}`}
-										style={{
-											width: 24,
-											height: 24,
-											borderRadius: 5,
-											background: active
-												? C.skyBg
-												: known
-													? C.indigoBg
-													: C.cardAlt,
-											border: `1.5px solid ${
-												active ? C.sky : known ? C.indigo : C.border
-											}`,
-											color: active
-												? C.sky
-												: known
-													? C.indigo
-													: C.textMuted,
-											fontFamily: FONT_MONO,
-											fontSize: 13,
-											fontWeight: 900,
-											display: "flex",
-											alignItems: "center",
-											justifyContent: "center",
-										}}
-									>
-										{known ? st.quotientBit : "_"}
-									</div>
-								);
-							})}
+							<span style={{ letterSpacing: "0.14em" }}>
+								{qReveal.map((q) => {
+									const known = f >= q.start;
+									return (
+										<span
+											key={`qs-${q.col}`}
+											style={{
+												color: !known
+													? C.borderStrong
+													: q.isZeroSkip
+														? C.sky
+														: C.indigoDark,
+											}}
+										>
+											{known ? q.bit : "·"}
+										</span>
+									);
+								})}
+							</span>
 						</div>
-
-						<div
+						<span
 							style={{
-								fontFamily: FONT_MONO,
-								fontSize: 12.5,
-								fontWeight: 900,
-								padding: "4px 10px",
-								borderRadius: 7,
-								background: isFinalFcsReveal ? C.emeraldBg : C.cardAlt,
-								border: `1.5px solid ${
-									isFinalFcsReveal ? C.emerald : C.border
-								}`,
-								color: isFinalFcsReveal ? C.emerald : C.textMuted,
+								color: f >= 965 ? C.emerald : C.textMuted,
+								fontSize: 13.5,
 							}}
 						>
-							FCS: {isFinalFcsReveal ? "001" : "待定"}
-						</div>
+							FCS = {f >= 965 ? "001" : "···"}
+						</span>
 					</div>
 				</Card>
 			</div>
@@ -1823,7 +1979,7 @@ const LongDivisionStage: React.FC<LongDivisionStageProps> = ({
 };
 
 // ============================================================================
-// CHAPTER 04: 拼接发送帧与接收端验证 (frames 1230..1530)
+// CHAPTER 04: 拼接发送帧与接收端验证 (frames 1440..1770) — CLEAN MONOSPACE
 // ============================================================================
 const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 	localFrame,
@@ -1835,20 +1991,19 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 		fps,
 		config: { damping: 16, stiffness: 130 },
 	});
-	const fcsSlide = interpolate(localFrame, [15, 55], [24, 0], {
+	const fcsSlide = interpolate(localFrame, [15, 58], [26, 0], {
 		extrapolateLeft: "clamp",
 		extrapolateRight: "clamp",
 		easing: easeInOutCubic,
 	});
 
-	// Reveal rows of both receiver checks progressively
-	const rowsShown = Math.min(
-		6,
-		Math.max(0, Math.floor((localFrame - 55) / 22) + 1),
+	const roundsShown = Math.min(
+		4,
+		Math.max(0, Math.floor((localFrame - 60) / 36) + 1),
 	);
-	const showVerdict = localFrame >= 195;
+	const showVerdict = localFrame >= 215;
 	const verdictPop = spring({
-		frame: Math.max(0, localFrame - 195),
+		frame: Math.max(0, localFrame - 215),
 		fps,
 		config: { damping: 14, stiffness: 150 },
 	});
@@ -1863,7 +2018,7 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 				boxSizing: "border-box",
 			}}
 		>
-			{/* TOP BAND: TRANSMITTED FRAME ASSEMBLY */}
+			{/* TOP BAND: TRANSMITTED FRAME ASSEMBLY — CLEAN BARE MONOSPACE */}
 			<Card
 				title="发送端：拼接原始数据 M 与 3 位校验码 FCS → 完整发送帧 T"
 				badge="T = 101001001 (9 bits)"
@@ -1877,49 +2032,60 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "space-between",
-						gap: 14,
+						gap: 16,
 					}}
 				>
-					<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-						{DATA_BITS.map((b, i) => (
-							<BitBox
-								key={`tx-m-${i}`}
-								bit={b}
-								color={C.indigo}
-								bg={C.indigoBg}
-								size={40}
-								fontSize={18}
-							/>
-						))}
+					<div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+						<div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+							<div
+								style={{
+									fontFamily: FONT_MONO,
+									fontSize: 27,
+									fontWeight: 800,
+									color: C.indigoDark,
+									letterSpacing: "0.22em",
+									paddingLeft: 4,
+									lineHeight: 1.2,
+								}}
+							>
+								101001
+							</div>
+							<UnderBracket color={C.indigo} label="原始数据 M (6位)" />
+						</div>
+
+						<div
+							style={{
+								fontSize: 22,
+								fontWeight: 900,
+								color: C.textMuted,
+								paddingTop: 2,
+							}}
+						>
+							+
+						</div>
+
 						<div
 							style={{
 								display: "flex",
+								flexDirection: "column",
 								alignItems: "center",
-								gap: 6,
 								transform: `translateX(${fcsSlide}px)`,
 							}}
 						>
-							<span
+							<div
 								style={{
-									fontSize: 18,
+									fontFamily: FONT_MONO,
+									fontSize: 27,
 									fontWeight: 900,
 									color: C.emerald,
-									margin: "0 2px",
+									letterSpacing: "0.22em",
+									paddingLeft: 4,
+									lineHeight: 1.2,
 								}}
 							>
-								+
-							</span>
-							{FCS_BITS.map((b, i) => (
-								<BitBox
-									key={`tx-fcs-${i}`}
-									bit={b}
-									color={C.emerald}
-									bg={C.emeraldBg}
-									size={40}
-									fontSize={18}
-									highlighted
-								/>
-							))}
+								001
+							</div>
+							<UnderBracket color={C.emerald} label="校验码 FCS (3位)" />
 						</div>
 					</div>
 
@@ -1927,28 +2093,28 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 						style={{
 							display: "flex",
 							alignItems: "center",
-							gap: 10,
+							gap: 12,
 							background: C.bg,
 							border: `1px solid ${C.border}`,
 							borderRadius: 9,
-							padding: "8px 14px",
-							fontSize: 12.5,
+							padding: "9px 16px",
+							fontSize: 13,
 							color: C.textSecondary,
 						}}
 					>
-						<span>发送帧：</span>
+						<span>发送帧 T =</span>
 						<span
 							style={{
 								fontFamily: FONT_MONO,
-								fontSize: 16,
+								fontSize: 20,
 								fontWeight: 900,
-								letterSpacing: "0.06em",
+								letterSpacing: "0.1em",
 							}}
 						>
-							<span style={{ color: C.indigo }}>101001</span>
+							<span style={{ color: C.indigoDark }}>101001</span>
 							<span style={{ color: C.emerald }}>001</span>
 						</span>
-						<Badge text="÷ 1101 验证" color={C.amber} bg={C.amberBg} mono />
+						<Badge text="÷ 1101 验证" color={C.amberDark} bg={C.amberBg} mono />
 					</div>
 				</div>
 			</Card>
@@ -1957,96 +2123,86 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 			<div style={{ display: "flex", gap: 16, flex: 1, minHeight: 0 }}>
 				{/* LEFT: NO ERROR CHECK */}
 				<Card
-					title="场景 A：无差错接收 101001001"
+					title="场景 A：无差错接收"
 					badge="余数 = 000 · 校验通过 ✓"
 					badgeColor={C.emerald}
 					badgeBg={C.emeraldBg}
 					accentLeft={C.emerald}
 					style={{ flex: 1, minHeight: 0 }}
 				>
+					{/* Bare colored received bit string */}
 					<div
 						style={{
-							display: "flex",
-							gap: 4,
+							textAlign: "center",
+							fontFamily: FONT_MONO,
+							fontSize: 22,
+							fontWeight: 900,
+							letterSpacing: "0.24em",
+							paddingBottom: 8,
 							marginBottom: 8,
-							justifyContent: "center",
+							borderBottom: `1.5px solid ${C.border}`,
 						}}
 					>
-						{FRAME_BITS.map((b, i) => (
-							<div
-								key={`rx-ok-${i}`}
-								style={{
-									width: 32,
-									height: 26,
-									borderRadius: 5,
-									background: i < 6 ? C.indigoBg : C.emeraldBg,
-									border: `1.5px solid ${i < 6 ? C.indigo : C.emerald}`,
-									color: i < 6 ? C.indigo : C.emerald,
-									fontFamily: FONT_MONO,
-									fontSize: 14,
-									fontWeight: 900,
-									display: "flex",
-									alignItems: "center",
-									justifyContent: "center",
-								}}
-							>
-								{b}
-							</div>
-						))}
+						<span style={{ color: C.indigoDark }}>101001</span>
+						<span style={{ color: C.emerald }}>001</span>
 					</div>
 
-					{/* 6-step compact trace */}
+					{/* 4-round authentic scratch-paper trace */}
 					<div
 						style={{
 							display: "flex",
 							flexDirection: "column",
-							gap: 4,
+							gap: 7,
 							flex: 1,
+							justifyContent: "center",
 						}}
 					>
-						{VERIFY_OK_ROWS.map((row, idx) => {
-							const shown = idx < rowsShown;
-							const isFinal = idx === 5;
+						{VERIFY_OK_ROUNDS.map((r, idx) => {
+							const shown = idx < roundsShown;
+							const isFinal = idx === 3;
 							return (
 								<div
-									key={`ok-r-${row.step}`}
+									key={`ok-${r.round}`}
 									style={{
 										display: "flex",
 										alignItems: "center",
 										justifyContent: "space-between",
-										padding: "4px 10px",
-										borderRadius: 6,
+										padding: "7px 12px",
+										borderRadius: 7,
 										background: isFinal && shown ? C.emeraldBg : C.bg,
 										border: `1px solid ${
 											isFinal && shown ? C.emerald : C.border
 										}`,
 										fontFamily: FONT_MONO,
-										fontSize: 12.5,
+										fontSize: 13.5,
 										opacity: shown ? 1 : 0.15,
 									}}
 								>
-									<span style={{ color: C.textMuted, fontWeight: 700 }}>
-										#{row.step}
+									<span style={{ color: C.textMuted, fontWeight: 700, fontFamily: FONT_SANS, fontSize: 12 }}>
+										第{r.round}轮
 									</span>
 									<span style={{ fontWeight: 800, color: C.textPrimary }}>
-										{row.window}{" "}
-										<span style={{ color: C.amber }}>⊕ {row.divisor}</span> ={" "}
+										{r.top}{" "}
+										<span style={{ color: C.amberDark }}>⊕ {r.divisor}</span>{" "}
+										={" "}
 										<span
 											style={{
 												color: isFinal ? C.emerald : C.sky,
 												fontWeight: 900,
 											}}
 										>
-											{row.result}
+											{r.rem}
 										</span>
 									</span>
 									<span
 										style={{
+											fontFamily: FONT_SANS,
+											fontSize: 12,
 											fontWeight: 800,
 											color: isFinal ? C.emerald : C.textSecondary,
 										}}
 									>
-										{row.nextBit}
+										{r.bringDown}
 									</span>
 								</div>
 							);
@@ -2056,7 +2212,7 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 					<div
 						style={{
 							marginTop: 8,
-							padding: "7px 12px",
+							padding: "8px 12px",
 							borderRadius: 8,
 							background: C.emeraldBg,
 							border: `1.5px solid ${C.emerald}`,
@@ -2076,115 +2232,99 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 
 				{/* RIGHT: 1-BIT ERROR CHECK */}
 				<Card
-					title="场景 B：第 7 位翻转差错 1010010[1]1"
+					title="场景 B：第 7 位翻转差错"
 					badge="余数 = 010 ≠ 000 · 丢弃 ✗"
 					badgeColor={C.rose}
 					badgeBg={C.roseBg}
 					accentLeft={C.rose}
 					style={{ flex: 1, minHeight: 0 }}
 				>
+					{/* Bare colored received bit string with flipped bit underlined in Rose */}
 					<div
 						style={{
-							display: "flex",
-							gap: 4,
+							textAlign: "center",
+							fontFamily: FONT_MONO,
+							fontSize: 22,
+							fontWeight: 900,
+							letterSpacing: "0.24em",
+							paddingBottom: 8,
 							marginBottom: 8,
-							justifyContent: "center",
+							borderBottom: `1.5px solid ${C.border}`,
 						}}
 					>
-						{[1, 0, 1, 0, 0, 1, 0, 1, 1].map((b, i) => {
-							const isErr = i === 7;
-							return (
-								<div
-									key={`rx-err-${i}`}
-									style={{
-										width: 32,
-										height: 26,
-										borderRadius: 5,
-										background: isErr
-											? C.roseBg
-											: i < 6
-												? C.indigoBg
-												: C.emeraldBg,
-										border: `1.5px solid ${
-											isErr ? C.rose : i < 6 ? C.indigo : C.emerald
-										}`,
-										color: isErr ? C.rose : i < 6 ? C.indigo : C.emerald,
-										fontFamily: FONT_MONO,
-										fontSize: 14,
-										fontWeight: 900,
-										display: "flex",
-										alignItems: "center",
-										justifyContent: "center",
-										boxShadow: isErr ? `0 0 0 2.5px ${C.rose}40` : "none",
-									}}
-								>
-									{b}
-								</div>
-							);
-						})}
+						<span style={{ color: C.indigoDark }}>101001</span>
+						<span style={{ color: C.emerald }}>0</span>
+						<span
+							style={{
+								color: C.rose,
+								borderBottom: `2.5px solid ${C.rose}`,
+							}}
+						>
+							1
+						</span>
+						<span style={{ color: C.emerald }}>1</span>
 					</div>
 
-					{/* 6-step compact trace */}
+					{/* 4-round authentic scratch-paper trace */}
 					<div
 						style={{
 							display: "flex",
 							flexDirection: "column",
-							gap: 4,
+							gap: 7,
 							flex: 1,
+							justifyContent: "center",
 						}}
 					>
-						{VERIFY_ERR_ROWS.map((row, idx) => {
-							const shown = idx < rowsShown;
-							const isDiverged = idx >= 3;
-							const isFinal = idx === 5;
+						{VERIFY_ERR_ROUNDS.map((r, idx) => {
+							const shown = idx < roundsShown;
+							const isFinal = idx === 3;
 							return (
 								<div
-									key={`err-r-${row.step}`}
+									key={`err-${r.round}`}
 									style={{
 										display: "flex",
 										alignItems: "center",
 										justifyContent: "space-between",
-										padding: "4px 10px",
-										borderRadius: 6,
+										padding: "7px 12px",
+										borderRadius: 7,
 										background: isFinal && shown ? C.roseBg : C.bg,
 										border: `1px solid ${
 											isFinal && shown
 												? C.rose
-												: isDiverged && shown
-													? `${C.rose}60`
+												: r.diverged && shown
+													? `${C.rose}65`
 													: C.border
 										}`,
 										fontFamily: FONT_MONO,
-										fontSize: 12.5,
+										fontSize: 13.5,
 										opacity: shown ? 1 : 0.15,
 									}}
 								>
-									<span style={{ color: C.textMuted, fontWeight: 700 }}>
-										#{row.step}
+									<span style={{ color: C.textMuted, fontWeight: 700, fontFamily: FONT_SANS, fontSize: 12 }}>
+										第{r.round}轮
 									</span>
 									<span style={{ fontWeight: 800, color: C.textPrimary }}>
-										{row.window}{" "}
-										<span style={{ color: C.amber }}>⊕ {row.divisor}</span> ={" "}
+										{r.top}{" "}
+										<span style={{ color: C.amberDark }}>⊕ {r.divisor}</span>{" "}
+										={" "}
 										<span
 											style={{
-												color: isFinal
-													? C.rose
-													: isDiverged
-														? C.rose
-														: C.sky,
+												color: r.diverged ? C.rose : C.sky,
 												fontWeight: 900,
 											}}
 										>
-											{row.result}
+											{r.rem}
 										</span>
 									</span>
 									<span
 										style={{
+											fontFamily: FONT_SANS,
+											fontSize: 12,
 											fontWeight: 800,
-											color: isDiverged ? C.rose : C.textSecondary,
+											color: r.diverged ? C.rose : C.textSecondary,
 										}}
 									>
-										{row.nextBit}
+										{r.bringDown}
 									</span>
 								</div>
 							);
@@ -2194,7 +2334,7 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 					<div
 						style={{
 							marginTop: 8,
-							padding: "7px 12px",
+							padding: "8px 12px",
 							borderRadius: 8,
 							background: C.roseBg,
 							border: `1.5px solid ${C.rose}`,
@@ -2217,7 +2357,7 @@ const Chapter04VerifyFrame: React.FC<{ localFrame: number }> = ({
 };
 
 // ============================================================================
-// CHAPTER 05: 408 高频考点与易错陷阱 (frames 1530..1800)
+// CHAPTER 05: 408 高频考点与易错陷阱 (frames 1770..2100)
 // ============================================================================
 const Chapter05ExamTraps: React.FC<{ localFrame: number }> = ({
 	localFrame,
@@ -2349,11 +2489,11 @@ const Chapter05ExamTraps: React.FC<{ localFrame: number }> = ({
 				>
 					<div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
 						{[
-							{ label: "原始数据 M", val: "101001 (6位)", color: C.indigo },
+							{ label: "原始数据 M", val: "101001 (6位)", color: C.indigoDark },
 							{
 								label: "生成多项式 P",
 								val: "1101 (r = 3)",
-								color: C.amber,
+								color: C.amberDark,
 							},
 							{
 								label: "补零被除数 M'",
@@ -2452,7 +2592,6 @@ export const CnCrcXorLesson: React.FC<CnCrcXorLessonProps> = ({
 }) => {
 	const frame = useCurrentFrame();
 
-	// Resolve current chapter
 	let chapterIdx = 0;
 	for (let i = CHAPTERS.length - 1; i >= 0; i--) {
 		if (frame >= CHAPTERS[i].frame) {
@@ -2463,11 +2602,15 @@ export const CnCrcXorLesson: React.FC<CnCrcXorLessonProps> = ({
 	const chapter = CHAPTERS[chapterIdx];
 	const localFrame = frame - chapter.frame;
 
-	const stageFade = interpolate(localFrame, [0, 12], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeOutCubic,
-	});
+	// Avoid fading out between Chapter 2 and Chapter 3 since they share the continuous scratch paper
+	const isContinuousDivision = chapterIdx === 2;
+	const stageFade = isContinuousDivision
+		? 1
+		: interpolate(localFrame, [0, 12], [0, 1], {
+				extrapolateLeft: "clamp",
+				extrapolateRight: "clamp",
+				easing: easeOutCubic,
+			});
 
 	return (
 		<AbsoluteFill
@@ -2646,11 +2789,8 @@ export const CnCrcXorLesson: React.FC<CnCrcXorLessonProps> = ({
 				{chapterIdx === 0 && (
 					<Chapter01PrinciplePadding localFrame={localFrame} />
 				)}
-				{chapterIdx === 1 && (
-					<LongDivisionStage localFrame={localFrame} startStepIndex={0} />
-				)}
-				{chapterIdx === 2 && (
-					<LongDivisionStage localFrame={localFrame} startStepIndex={3} />
+				{(chapterIdx === 1 || chapterIdx === 2) && (
+					<ScratchPaperDivision divisionFrame={frame - CHAPTERS[1].frame} />
 				)}
 				{chapterIdx === 3 && (
 					<Chapter04VerifyFrame localFrame={localFrame} />

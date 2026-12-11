@@ -11,7 +11,7 @@ import {
 export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1280;
 export const VIDEO_HEIGHT = 720;
-export const DURATION_IN_FRAMES = 1440;
+export const DURATION_IN_FRAMES = 3600;
 
 export interface OsVirtualMemoryTlbLessonProps extends Record<string, unknown> {
 	lessonTitle?: string;
@@ -66,7 +66,7 @@ const FONT_MONO = "'Noto Sans Mono CJK SC', ui-monospace, monospace";
 const easeInOutCubic = Easing.inOut(Easing.cubic);
 
 // ============================================================================
-// 5 CHAPTERS — 1440 FRAMES TOTAL (48.0s @ 30fps)
+// 5 CHAPTERS — 3600 FRAMES TOTAL (120.0s @ 30fps)
 // ============================================================================
 export const CHAPTERS: ChapterMeta[] = [
 	{
@@ -74,12 +74,12 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "01",
 		label: "01 逻辑地址拆分",
 		frame: 0,
-		duration: 240,
+		duration: 600,
 		description:
 			"32位逻辑地址按 4KB 页面拆分为 20位虚页号 (VPN) 与 12位页内偏移 (Offset)，Offset 变换前后不变",
 		accent: C.indigo,
 		accentBg: C.indigoBg,
-		formula: "32b VA = VPN (20b) | Offset (12b)  ·  Page = 2¹² = 4 KB",
+		formula: "32b VA = VPN (20b) | Offset (12b) · Page = 2¹² = 4 KB",
 		mnemonic:
 			"页大小 4KB = 2¹²B ⇒ 低 12 位为页内偏移 Offset（直通物理地址），高 20 位为虚页号 VPN",
 	},
@@ -87,8 +87,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "path-a-tlb-hit",
 		num: "02",
 		label: "02 路径 A：TLB 命中直达",
-		frame: 240,
-		duration: 270,
+		frame: 600,
+		duration: 720,
 		description:
 			"VPN 0x00003 并行匹配快表 TLB 命中，直接读出页框 0x0000A 与 Offset 拼接，仅需 1 次主存访问",
 		accent: C.emerald,
@@ -101,8 +101,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "path-b-pt-hit",
 		num: "03",
 		label: "03 路径 B：TLB 缺→页表命中",
-		frame: 510,
-		duration: 300,
+		frame: 1320,
+		duration: 720,
 		description:
 			"VPN 0x00005 未命中 TLB，转查主存页表发现有效位 V=1 得页框 0x0001C，回填 TLB 后再取数（共 2 次访存）",
 		accent: C.amber,
@@ -115,8 +115,8 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "path-c-page-fault",
 		num: "04",
 		label: "04 路径 C：缺页中断调页",
-		frame: 810,
-		duration: 330,
+		frame: 2040,
+		duration: 780,
 		description:
 			"VPN 0x00007 页表有效位 V=0 触发缺页中断，OS 从磁盘 Disk#42 换入页框 0x0002E，更新页表与 TLB 后重执原指令",
 		accent: C.rose,
@@ -129,17 +129,232 @@ export const CHAPTERS: ChapterMeta[] = [
 		id: "cache-and-408",
 		num: "05",
 		label: "05 Cache 联动与 408 考点",
-		frame: 1140,
-		duration: 300,
+		frame: 2820,
+		duration: 780,
 		description:
 			"32位物理地址按 Tag(20b)|Index(6b)|Offset(6b) 查 Cache；牢记 TLB 命中⇒页表必中、Cache 命中⇒页表必中",
 		accent: C.sky,
 		accentBg: C.skyBg,
-		formula: "32b PA = Tag (20b) | Index (6b) | Offset (6b)  ·  64B × 64组",
+		formula: "32b PA = Tag (20b) | Index (6b) | Offset (6b) · 64B × 64组",
 		mnemonic:
 			"408 铁律：TLB 命中⇒页表必命中；Cache 命中⇒页表必命中；缺页时 Cache 绝不可能命中！",
 	},
 ];
+
+// ============================================================================
+// 3-BEAT PEDAGOGICAL SUB-STEP DEFINITIONS
+// Each sub-step enforces:
+//   Beat 1 (0%–35%):  "① 先读要点（停顿）" — Plain Chinese intro + pulsing focus ring
+//   Beat 2 (35%–75%): "② 路径演示" — Smooth signal flow & hardware state update
+//   Beat 3 (75%–100%):"③ 状态确认" — Hold completed state + clear conclusion
+// ============================================================================
+type HardwareModuleId =
+	| "cpu"
+	| "va"
+	| "tlb"
+	| "pt"
+	| "disk"
+	| "pa"
+	| "mem"
+	| "cache";
+
+type BeatPhase = "read" | "animate" | "confirm";
+
+interface SubStepDef {
+	start: number; // local frame start inside chapter
+	end: number; // local frame end inside chapter
+	focusModules: HardwareModuleId[];
+	readText: string;
+	animateText: string;
+	confirmText: string;
+}
+
+const CHAPTER_STEPS: SubStepDef[][] = [
+	// Chapter 01 (0..600): 2 sub-steps × 300f (10.0s each)
+	[
+		{
+			start: 0,
+			end: 300,
+			focusModules: ["cpu", "va"],
+			readText:
+				"CPU 访存时发出 32 位逻辑地址 0x000031A4；因页大小 4KB = 2¹²B，硬件自动把它切成高 20 位虚页号 VPN 和低 12 位页内偏移 Offset。",
+			animateText:
+				"正在将 0x000031A4 送入逻辑地址寄存器，并拆分为高 20 位 VPN = 0x00003（第 3 号虚页）与低 12 位 Offset = 0x1A4。",
+			confirmText:
+				"拆分完成：高 20 位 VPN = 0x00003 需要查表翻译成物理页框号；低 12 位 Offset = 0x1A4（页内第 420 字节）已直接确定。",
+		},
+		{
+			start: 300,
+			end: 600,
+			focusModules: ["va", "pa"],
+			readText:
+				"虚拟页和物理页框大小完全相同（都是 4KB），数据在页内的相对位置不变——所以低 12 位 Offset 会沿右侧通道直接送往物理地址。",
+			animateText:
+				"正在演示 Offset = 0x1A4 沿右侧蓝色直通线原样送入物理地址 PA 的低 12 位，完全不需要经过任何查表翻译。",
+			confirmText:
+				"地址变换的本质只是「把 20 位虚页号 VPN 翻译为 20 位物理页框号 PPN」，低 12 位页内偏移 Offset 原样保留不变。",
+		},
+	],
+	// Chapter 02 (0..720): 3 sub-steps × 240f (8.0s each)
+	[
+		{
+			start: 0,
+			end: 240,
+			focusModules: ["va", "tlb"],
+			readText:
+				"为避免每次都去慢速主存查页表，MMU 会先拿 VPN = 0x00003 去查 CPU 内部的高速快表 TLB（SRAM 并行比较，约 10 ns）。",
+			animateText:
+				"VPN = 0x00003 送入 TLB 快表并行匹配，瞬间命中有效表项（V=1），直接读出物理页框号 PPN = 0x0000A！",
+			confirmText:
+				"TLB 快表命中！直接拿到物理页框号 0x0000A，彻底跳过主存页表，省下了 1 次慢速主存访问。",
+		},
+		{
+			start: 240,
+			end: 480,
+			focusModules: ["tlb", "pa"],
+			readText:
+				"拿到页框号 PPN = 0x0000A 后，硬件把它与右侧直通而来的页内偏移 Offset = 0x1A4 拼接，组合成完整的 32 位物理地址。",
+			animateText:
+				"TLB 命中直达输出 PPN = 0x0000A，与 Offset = 0x1A4 在物理地址寄存器中汇合，拼出 PA = 0x0000A1A4。",
+			confirmText:
+				"32 位物理地址 PA = 0x0000A1A4 拼接完成（高 20 位页框 0x0000A + 低 12 位偏移 0x1A4），准备访存取数。",
+		},
+		{
+			start: 480,
+			end: 720,
+			focusModules: ["pa", "mem"],
+			readText:
+				"现在用拼好的物理地址 0x0000A1A4 直接访问主存 DRAM 的 0x0000A 号页框读取目标数据——全程只需这 1 次主存访问。",
+			animateText:
+				"物理地址下发至主存 DRAM，定位 0x0000A 号物理页框并完成唯一 1 次主存访问（约 100 ns）。",
+			confirmText:
+				"路径 A 仅访存 1 次（总耗时约 10 + 100 = 110 ns）。TLB 命中率 α 越高，有效访存时间 EAT 越接近单次主存时间。",
+		},
+	],
+	// Chapter 03 (0..720): 3 sub-steps × 240f (8.0s each)
+	[
+		{
+			start: 0,
+			end: 240,
+			focusModules: ["tlb", "pt"],
+			readText:
+				"本次访问逻辑地址 0x000052C8（VPN = 0x00005）。硬件先查 TLB 快表，如果快表里没有记录（MISS），就必须转去查主存页表。",
+			animateText:
+				"VPN = 0x00005 在 TLB 中未命中（MISS 缺），硬件随即发起第 1 次主存访问，按「页表基址 + 页号」查询主存页表。",
+			confirmText:
+				"TLB 容量有限导致本次未命中，转查主存中的慢表已消耗第 1 次主存访问（100 ns）。",
+		},
+		{
+			start: 240,
+			end: 480,
+			focusModules: ["pt", "tlb"],
+			readText:
+				"在主存页表中查到 VPN 0x00005 的有效位 V=1（说明页已在主存），得到页框号 0x0001C；按局部性原理，同时把该映射回填进 TLB。",
+			animateText:
+				"主存页表 V=1 命中！读出页框 0x0001C 的同时，沿虚线通道把「0x00005 → 0x0001C」回填写入 TLB 快表。",
+			confirmText:
+				"慢表命中并完成 TLB 回填！以后再访问第 5 号虚页时，就能直接走路径 A 在快表中瞬间命中。",
+		},
+		{
+			start: 480,
+			end: 720,
+			focusModules: ["pa", "mem"],
+			readText:
+				"把页表查到的页框号 0x0001C 与直通偏移 0x2C8 拼成物理地址 0x0001C2C8，再发起第 2 次主存访问读取目标数据。",
+			animateText:
+				"PPN = 0x0001C 与 Offset = 0x2C8 拼得 PA = 0x0001C2C8，随即下发至主存 DRAM 0x0001C 号页框执行第 2 次访存。",
+			confirmText:
+				"路径 B 共需 2 次主存访问（1 次查页表 + 1 次读数据），串行总耗时 = 10 + 2×100 = 210 ns。",
+		},
+	],
+	// Chapter 04 (0..780): 3 sub-steps × 260f (8.67s each)
+	[
+		{
+			start: 0,
+			end: 260,
+			focusModules: ["tlb", "pt"],
+			readText:
+				"本次访问逻辑地址 0x000073F0（VPN = 0x00007）。先查 TLB 缺失，再查主存页表时发现有效位 V=0——该页根本还没调入主存！",
+			animateText:
+				"VPN = 0x00007 先在 TLB 缺失，转查主存页表看到 V=0、位置在 Disk#42，硬件立刻触发「缺页中断」！",
+			confirmText:
+				"缺页中断属于内中断（故障 Fault）：CPU 立即暂停当前指令并保存现场，陷入操作系统内核执行缺页处理程序。",
+		},
+		{
+			start: 260,
+			end: 520,
+			focusModules: ["pt", "disk"],
+			readText:
+				"OS 缺页处理程序按页表给出的外存地址 Disk#42 发起磁盘 I/O（毫秒级，极慢），将该页换入主存空闲页框 0x0002E 并修改页表。",
+			animateText:
+				"OS 从外存 Disk#42 读取第 7 号页调入主存页框 0x0002E，并将主存页表对应表项修改为 V=1、PPN=0x0002E。",
+			confirmText:
+				"调页完成！主存页表已更新为 V=1（页框 0x0002E），接下来 OS 同步更新 TLB 并返回用户态。",
+		},
+		{
+			start: 520,
+			end: 780,
+			focusModules: ["tlb", "pa", "mem"],
+			readText:
+				"408 必考细节：缺页中断返回后，CPU 不会跳过当前指令，而是「重新执行」刚才引发缺页的那条指令，重新翻译地址并取数！",
+			animateText:
+				"新映射同步写入 TLB 后重执原指令，TLB 直接命中输出 0x0002E，与偏移 0x3F0 拼得 PA = 0x0002E3F0 并访问主存。",
+			confirmText:
+				"重执指令成功！牢记：缺页中断是内中断（故障），必须重执原指令，且磁盘 I/O (~ms) 远慢于主存 (~100ns)。",
+		},
+	],
+	// Chapter 05 (0..780): 3 sub-steps × 260f (8.67s each)
+	[
+		{
+			start: 0,
+			end: 260,
+			focusModules: ["pa", "cache"],
+			readText:
+				"拼出物理地址 PA = 0x0000A1A4 后，访存前先查高速缓冲 Cache！按 64 组 × 64B 块拆分为 Tag(20b)=0x0000A、Index(6b)=0x06、偏移=0x24。",
+			animateText:
+				"PA 送入 Cache：先用组号 Index = 0x06 选中对应组，再比较标记 Tag (0x0000A == 0x0000A) 且 V=1，Cache 命中！",
+			confirmText:
+				"Cache 命中！直接按块内偏移 +0x24 取出目标字返给 CPU，连主存 DRAM 都无需访问（仅约 11 ns）。",
+		},
+		{
+			start: 260,
+			end: 520,
+			focusModules: ["cache", "mem"],
+			readText:
+				"如果 Set 0x06 中存放的 Tag 与物理地址不符（或 V=0），就会发生 Cache 缺失（Miss），此时必须去主存 DRAM 按块调入。",
+			animateText:
+				"Set 0x06 比较发现 Tag 0x00019 ≠ 0x0000A（MISS 补块），硬件按物理地址向主存 DRAM 读取整个 64B 数据块回填 Cache。",
+			confirmText:
+				"Cache 缺失时从主存补入 64B 块再返 CPU；因为已经拿到了有效物理页框号，此时页面必然在主存中（未缺页）。",
+		},
+		{
+			start: 520,
+			end: 780,
+			focusModules: ["tlb", "pt", "cache"],
+			readText:
+				"408 压轴高频真题！请看右侧底部「TLB / 页表 / Cache 组合判定表」：哪两种命中/缺失组合在硬件原理上绝对不可能出现？",
+			animateText:
+				"右侧判定表高亮显示两种非法组合：① TLB 命中 + 页表缺失（✗不能）；② 页表缺失 + Cache 命中（✗不能）。",
+			confirmText:
+				"408 铁律：① TLB 是页表子集 ⇒ TLB 命中则页表必中；② Cache 是主存子集 ⇒ Cache 命中则页必在主存，绝不可能缺页！",
+		},
+	],
+];
+
+// Hardware module bounding boxes inside 776 × 510 SVG viewBox (for FocusHalo)
+const MODULE_BOXES: Record<
+	HardwareModuleId,
+	{ x: number; y: number; w: number; h: number }
+> = {
+	cpu: { x: 16, y: 14, w: 114, h: 56 },
+	va: { x: 162, y: 10, w: 356, h: 60 },
+	tlb: { x: 16, y: 118, w: 226, h: 150 },
+	pt: { x: 274, y: 118, w: 250, h: 150 },
+	disk: { x: 564, y: 118, w: 170, h: 150 },
+	pa: { x: 16, y: 318, w: 370, h: 62 },
+	mem: { x: 16, y: 420, w: 370, h: 76 },
+	cache: { x: 422, y: 312, w: 322, h: 184 },
+};
 
 // ============================================================================
 // SVG POLYLINE GEOMETRY & PACKET ANIMATION HELPERS
@@ -194,7 +409,10 @@ function pointsToPath(points: Point[]): string {
 }
 
 // ============================================================================
-// DATAPATH WIRES (Clean orthogonal gutters inside 760 × 510 viewBox)
+// DATAPATH WIRES (Zero-crossing orthogonal gutters inside 776 × 510 viewBox)
+// BUG #1 FIX: offsetBypass routes cleanly along the RIGHT of Disk (x=758)
+// and across the open horizontal channel (y=290) into PA.Offset (x=326),
+// NEVER crossing the Page Table <-> Disk gap (x=524..564)!
 // ============================================================================
 const WIRES = {
 	cpuToVa: [
@@ -204,54 +422,54 @@ const WIRES = {
 	vpnToTlb: [
 		[254, 70],
 		[254, 92],
-		[130, 92],
-		[130, 118],
+		[128, 92],
+		[128, 118],
 	] as Point[],
 	offsetBypass: [
-		[438, 70],
-		[438, 92],
-		[550, 92],
-		[550, 282],
-		[316, 282],
-		[316, 318],
+		[441, 70],
+		[441, 90],
+		[758, 90],
+		[758, 290],
+		[326, 290],
+		[326, 318],
 	] as Point[],
 	tlbToPa: [
 		[128, 268],
 		[128, 318],
 	] as Point[],
 	tlbToPt: [
-		[246, 178],
-		[276, 178],
+		[242, 178],
+		[274, 178],
 	] as Point[],
 	ptRefillTlb: [
-		[276, 218],
-		[246, 218],
+		[274, 218],
+		[242, 218],
 	] as Point[],
 	ptToPa: [
-		[350, 268],
-		[350, 298],
+		[296, 268],
+		[296, 298],
 		[176, 298],
 		[176, 318],
 	] as Point[],
 	ptToDisk: [
-		[534, 174],
-		[566, 174],
+		[524, 174],
+		[564, 174],
 	] as Point[],
 	diskToPt: [
-		[566, 218],
-		[534, 218],
+		[564, 218],
+		[524, 218],
 	] as Point[],
 	paToCache: [
 		[386, 348],
-		[420, 348],
+		[422, 348],
 	] as Point[],
 	paToMem: [
 		[156, 380],
-		[156, 418],
+		[156, 420],
 	] as Point[],
 	cacheToMem: [
-		[420, 456],
-		[386, 456],
+		[422, 460],
+		[386, 460],
 	] as Point[],
 };
 
@@ -282,7 +500,7 @@ const COMBO_ROWS: ComboRow[] = [
 		page: "hit",
 		cache: "hit",
 		possible: true,
-		reason: "慢表查页框 + 物理地址命中 Cache",
+		reason: "慢表查页框 + PA 命中 Cache",
 	},
 	{
 		id: "all-miss",
@@ -313,14 +531,75 @@ const COMBO_ROWS: ComboRow[] = [
 // ============================================================================
 // SUB-COMPONENTS FOR SVG DIAGRAM
 // ============================================================================
+const FocusHalo: React.FC<{
+	moduleId: HardwareModuleId;
+	color: string;
+	frame: number;
+	phase: BeatPhase;
+}> = ({ moduleId, color, frame, phase }) => {
+	const box = MODULE_BOXES[moduleId];
+	const pulse = 0.52 + 0.48 * Math.sin(frame * 0.24);
+	const isReadBeat = phase === "read";
+	const strokeOpacity = isReadBeat ? 0.55 + 0.45 * pulse : 0.45;
+	const glowOpacity = isReadBeat ? 0.1 + 0.12 * pulse : 0.08;
+	const dashOffset = -(frame * 1.1) % 24;
+
+	return (
+		<g style={{ pointerEvents: "none" }}>
+			{/* Soft outer glow */}
+			<rect
+				x={box.x - 5}
+				y={box.y - 5}
+				width={box.w + 10}
+				height={box.h + 10}
+				rx={13}
+				fill="none"
+				stroke={color}
+				strokeWidth={isReadBeat ? 7 : 4.5}
+				opacity={glowOpacity}
+			/>
+			{/* Crisp animated dashed highlight ring */}
+			<rect
+				x={box.x - 4}
+				y={box.y - 4}
+				width={box.w + 8}
+				height={box.h + 8}
+				rx={12}
+				fill="none"
+				stroke={color}
+				strokeWidth={isReadBeat ? 2.4 : 1.7}
+				strokeDasharray="7 5"
+				strokeDashoffset={dashOffset}
+				opacity={strokeOpacity}
+			/>
+		</g>
+	);
+};
+
 const GlowingPacket: React.FC<{
 	points: Point[];
 	progress: number;
 	color: string;
 	label?: string;
-}> = ({ points, progress, color, label }) => {
+	labelPlacement?: "top" | "right" | "bottom";
+}> = ({ points, progress, color, label, labelPlacement = "top" }) => {
 	if (progress <= 0.01 || progress >= 0.99) return null;
 	const [x, y] = pointAlongPolyline(points, progress);
+
+	const pillWidth = label && label.length > 5 ? 64 : 56;
+	let lx = x;
+	let ly = y - 16;
+	if (labelPlacement === "right") {
+		lx = x + pillWidth / 2 + 12;
+		ly = y;
+	} else if (labelPlacement === "bottom") {
+		lx = x;
+		ly = y + 17;
+	}
+	// Keep pill strictly inside 776 × 510 viewBox
+	lx = Math.max(pillWidth / 2 + 4, Math.min(776 - pillWidth / 2 - 4, lx));
+	ly = Math.max(12, Math.min(498, ly));
+
 	return (
 		<g>
 			<circle cx={x} cy={y} r={11} fill={color} opacity={0.22} />
@@ -333,11 +612,11 @@ const GlowingPacket: React.FC<{
 				strokeWidth={1.8}
 			/>
 			{label ? (
-				<g transform={`translate(${x}, ${y - 16})`}>
+				<g transform={`translate(${lx}, ${ly})`}>
 					<rect
-						x={-30}
-						y={-9}
-						width={60}
+						x={-pillWidth / 2}
+						y={-8.5}
+						width={pillWidth}
 						height={17}
 						rx={8.5}
 						fill={color}
@@ -391,7 +670,8 @@ const StatusCell: React.FC<{ val: "hit" | "miss" | "any" }> = ({ val }) => {
 					backgroundColor: C.emeraldBg,
 					color: C.emerald,
 					fontWeight: 700,
-					fontSize: 10.5,
+					fontSize: 10,
+					lineHeight: 1.35,
 				}}
 			>
 				命中
@@ -408,7 +688,8 @@ const StatusCell: React.FC<{ val: "hit" | "miss" | "any" }> = ({ val }) => {
 					backgroundColor: C.roseBg,
 					color: C.rose,
 					fontWeight: 700,
-					fontSize: 10.5,
+					fontSize: 10,
+					lineHeight: 1.35,
 				}}
 			>
 				缺失
@@ -424,7 +705,8 @@ const StatusCell: React.FC<{ val: "hit" | "miss" | "any" }> = ({ val }) => {
 				backgroundColor: C.cardAlt,
 				color: C.textSecondary,
 				fontWeight: 600,
-				fontSize: 10.5,
+				fontSize: 10,
+				lineHeight: 1.35,
 			}}
 		>
 			任意
@@ -454,12 +736,73 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 	const ch = CHAPTERS[chIdx];
 	const lf = frame - ch.frame; // local frame inside current chapter
 
+	// Determine active sub-step & 3-beat phase (Read 35% -> Animate 40% -> Confirm 25%)
+	const chSteps = CHAPTER_STEPS[chIdx];
+	let stepIdx = 0;
+	for (let i = chSteps.length - 1; i >= 0; i--) {
+		if (lf >= chSteps[i].start) {
+			stepIdx = i;
+			break;
+		}
+	}
+	const activeStep = chSteps[stepIdx];
+	const stepDur = Math.max(1, activeStep.end - activeStep.start);
+	const stepLocal = Math.max(0, Math.min(stepDur, lf - activeStep.start));
+	const stepRatio = stepLocal / stepDur;
+
+	const beatPhase: BeatPhase =
+		stepRatio < 0.35 ? "read" : stepRatio < 0.75 ? "animate" : "confirm";
+
+	const beatProgress =
+		beatPhase === "read"
+			? clamp01(stepRatio / 0.35)
+			: beatPhase === "animate"
+				? clamp01((stepRatio - 0.35) / 0.4)
+				: clamp01((stepRatio - 0.75) / 0.25);
+
 	// Entrance spring for chapter switch
 	const chPop = spring({
 		frame: lf,
 		fps,
 		config: { damping: 18, stiffness: 160, mass: 0.7 },
 	});
+
+	// Subtle pop when entering a new sub-step
+	const stepPop = spring({
+		frame: stepLocal,
+		fps,
+		config: { damping: 20, stiffness: 180, mass: 0.6 },
+	});
+
+	// Helper to get Beat-2 animation progress (0 during Beat 1, 0..1 during Beat 2, 1 during Beat 3)
+	// Allows splitting Beat 2 into sequential sub-ranges [subStart, subEnd] within [0, 1]
+	const stepAnim = (
+		targetChIdx: number,
+		targetStepIdx: number,
+		subStart = 0,
+		subEnd = 1,
+	): number => {
+		if (chIdx !== targetChIdx) return 0;
+		const st = CHAPTER_STEPS[targetChIdx][targetStepIdx];
+		const dur = st.end - st.start;
+		const animStart = st.start + dur * 0.35;
+		const animEnd = st.start + dur * 0.75;
+		const s = animStart + (animEnd - animStart) * subStart;
+		const e = animStart + (animEnd - animStart) * subEnd;
+		return progressIn(lf, s, e);
+	};
+
+	const stepReached = (
+		targetChIdx: number,
+		targetStepIdx: number,
+		ratioInAnim: number,
+	): boolean => {
+		if (chIdx !== targetChIdx) return false;
+		const st = CHAPTER_STEPS[targetChIdx][targetStepIdx];
+		const dur = st.end - st.start;
+		const threshold = st.start + dur * (0.35 + 0.4 * ratioInAnim);
+		return lf >= threshold;
+	};
 
 	// --------------------------------------------------------------------------
 	// CHAPTER-SPECIFIC STATE & CONCRETE ADDRESS DATA (100% BIT-VERIFIED)
@@ -518,58 +861,84 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						blockOffDec: "36",
 					};
 
-	// Dynamic sub-step states per chapter
-	// Ch 01 (0..239): CPU -> VA -> split VPN/Offset -> Offset bypass preview
-	const ch1CpuPkt = chIdx === 0 ? progressIn(lf, 18, 65) : 0;
-	const ch1SplitGlow = chIdx === 0 ? progressIn(lf, 70, 120) : 1;
-	const ch1OffsetPkt = chIdx === 0 ? progressIn(lf, 130, 210) : 0;
+	// --------------------------------------------------------------------------
+	// 3-BEAT SYNCHRONIZED HARDWARE SIGNALS PER CHAPTER
+	// --------------------------------------------------------------------------
+	// Ch 01: Step 0 (CPU->VA + split glow), Step 1 (Offset bypass)
+	const ch1CpuPkt = stepAnim(0, 0, 0, 0.55);
+	const ch1SplitGlow = chIdx === 0 ? stepAnim(0, 0, 0.45, 1) : 1;
+	const ch1OffsetPkt = stepAnim(0, 1, 0, 1);
 
-	// Ch 02 (240..509): Path A - TLB Hit
-	const ch2VpnToTlb = chIdx === 1 ? progressIn(lf, 15, 70) : 0;
-	const ch2TlbHit = chIdx === 1 && lf >= 75;
-	const ch2TlbToPa = chIdx === 1 ? progressIn(lf, 90, 150) : 0;
-	const ch2OffsetPkt = chIdx === 1 ? progressIn(lf, 90, 155) : 0;
-	const ch2PaReady = chIdx === 1 && lf >= 155;
-	const ch2PaToMem = chIdx === 1 ? progressIn(lf, 170, 230) : 0;
+	// Ch 02 (Path A: TLB Hit):
+	//   Step 0: VPN->TLB -> TLB Hit
+	//   Step 1: TLB->PA + Offset bypass -> PA Ready
+	//   Step 2: PA->Mem (1次访存)
+	const ch2VpnToTlb = stepAnim(1, 0, 0, 0.8);
+	const ch2TlbHit = stepReached(1, 0, 0.78);
+	const ch2TlbToPa = stepAnim(1, 1, 0, 0.85);
+	const ch2OffsetPkt = stepAnim(1, 1, 0, 0.9);
+	const ch2PaReady = stepReached(1, 1, 0.85);
+	const ch2PaToMem = stepAnim(1, 2, 0, 0.9);
+	const ch2MemDone = stepReached(1, 2, 0.85);
 
-	// Ch 03 (510..809): Path B - TLB Miss -> PT Hit -> TLB Refill -> PA -> Mem
-	const ch3VpnToTlb = chIdx === 2 ? progressIn(lf, 12, 55) : 0;
-	const ch3TlbMiss = chIdx === 2 && lf >= 58 && lf < 185;
-	const ch3TlbToPt = chIdx === 2 ? progressIn(lf, 68, 110) : 0;
-	const ch3PtHit = chIdx === 2 && lf >= 115;
-	const ch3PtRefill = chIdx === 2 ? progressIn(lf, 135, 182) : 0;
-	const ch3TlbRefilled = chIdx === 2 && lf >= 182;
-	const ch3PtToPa = chIdx === 2 ? progressIn(lf, 145, 208) : 0;
-	const ch3OffsetPkt = chIdx === 2 ? progressIn(lf, 145, 208) : 0;
-	const ch3PaReady = chIdx === 2 && lf >= 208;
-	const ch3PaToMem = chIdx === 2 ? progressIn(lf, 222, 275) : 0;
+	// Ch 03 (Path B: TLB Miss -> PT Hit -> Refill -> PA -> Mem):
+	//   Step 0: VPN->TLB (Miss) -> TLB->PT
+	//   Step 1: PT Hit (V=1) -> PT->TLB Refill
+	//   Step 2: PT->PA + Offset -> PA Ready -> PA->Mem (第2次访存)
+	const ch3VpnToTlb = stepAnim(2, 0, 0, 0.45);
+	const ch3TlbMiss = stepReached(2, 0, 0.45) && !stepReached(2, 1, 0.85);
+	const ch3TlbToPt = stepAnim(2, 0, 0.52, 1);
+	const ch3PtHit = stepReached(2, 1, 0.15);
+	const ch3PtRefill = stepAnim(2, 1, 0.25, 0.9);
+	const ch3TlbRefilled = stepReached(2, 1, 0.85);
+	const ch3PtToPa = stepAnim(2, 2, 0, 0.48);
+	const ch3OffsetPkt = stepAnim(2, 2, 0, 0.48);
+	const ch3PaReady = stepReached(2, 2, 0.48);
+	const ch3PaToMem = stepAnim(2, 2, 0.55, 1);
+	const ch3MemDone = stepReached(2, 2, 0.92);
 
-	// Ch 04 (810..1139): Path C - Page Fault -> Disk Swap -> Update PT & TLB -> Restart
-	const ch4VpnToTlb = chIdx === 3 ? progressIn(lf, 10, 42) : 0;
-	const ch4TlbToPt = chIdx === 3 ? progressIn(lf, 48, 82) : 0;
-	const ch4PageFault = chIdx === 3 && lf >= 85 && lf < 205;
-	const ch4PtToDisk = chIdx === 3 ? progressIn(lf, 95, 138) : 0;
-	const ch4DiskActive = chIdx === 3 && lf >= 135 && lf < 215;
-	const ch4DiskToPt = chIdx === 3 ? progressIn(lf, 158, 205) : 0;
-	const ch4PtUpdated = chIdx === 3 && lf >= 205;
-	const ch4PtRefill = chIdx === 3 ? progressIn(lf, 212, 248) : 0;
-	const ch4TlbUpdated = chIdx === 3 && lf >= 248;
-	const ch4RestartToPa = chIdx === 3 ? progressIn(lf, 255, 298) : 0;
-	const ch4OffsetPkt = chIdx === 3 ? progressIn(lf, 255, 298) : 0;
-	const ch4PaReady = chIdx === 3 && lf >= 295;
+	// Ch 04 (Path C: Page Fault -> Disk Swap -> Update -> Restart):
+	//   Step 0: VPN->TLB (Miss) -> TLB->PT -> Page Fault (V=0)
+	//   Step 1: PT->Disk -> Disk Active -> Disk->PT -> PT Updated (V=1)
+	//   Step 2: PT->TLB Refill -> Restart TLB->PA + Offset -> PA Ready -> PA->Mem
+	const ch4VpnToTlb = stepAnim(3, 0, 0, 0.42);
+	const ch4TlbMiss = stepReached(3, 0, 0.42) && !stepReached(3, 2, 0.35);
+	const ch4TlbToPt = stepAnim(3, 0, 0.48, 0.9);
+	const ch4PageFault = stepReached(3, 0, 0.88) && !stepReached(3, 1, 0.92);
+	const ch4PtToDisk = stepAnim(3, 1, 0, 0.42);
+	const ch4DiskActive = stepReached(3, 1, 0.35) && !stepReached(3, 1, 0.92);
+	const ch4DiskToPt = stepAnim(3, 1, 0.52, 0.95);
+	const ch4PtUpdated = stepReached(3, 1, 0.92);
+	const ch4PtRefill = stepAnim(3, 2, 0, 0.35);
+	const ch4TlbUpdated = stepReached(3, 2, 0.35);
+	const ch4RestartToPa = stepAnim(3, 2, 0.4, 0.78);
+	const ch4OffsetPkt = stepAnim(3, 2, 0.4, 0.78);
+	const ch4PaReady = stepReached(3, 2, 0.76);
+	const ch4PaToMem = stepAnim(3, 2, 0.78, 1);
+	const ch4MemDone = stepReached(3, 2, 0.95);
 
-	// Ch 05 (1140..1439): Cache Lookup (Hit then Miss demo) + 408 Combo Table
-	const ch5PaToCache = chIdx === 4 ? progressIn(lf, 18, 72) : 0;
-	const ch5CacheHitPhase = chIdx === 4 && lf >= 72 && lf < 175;
-	const ch5CacheMissPhase = chIdx === 4 && lf >= 175;
-	const ch5CacheToMem = chIdx === 4 ? progressIn(lf, 188, 245) : 0;
+	// Ch 05 (Cache Lookup Hit -> Cache Miss -> 408 Combo Table):
+	//   Step 0: PA->Cache -> Cache Hit
+	//   Step 1: Cache Miss -> Cache->Mem (补64B块)
+	//   Step 2: 408 Combo Table Impossible Rules Highlight
+	const ch5PaToCache = stepAnim(4, 0, 0, 0.78);
+	const ch5CacheHitPhase = stepReached(4, 0, 0.75) && stepIdx === 0;
+	const ch5CacheMissPhase = chIdx === 4 && stepIdx === 1 && stepReached(4, 1, 0.05);
+	const ch5CacheToMem = stepAnim(4, 1, 0.15, 0.92);
+	const ch5ComboFocus = chIdx === 4 && stepIdx === 2;
 
 	// Determine whether PA box currently shows resolved PPN
-	const paResolved =
-		ch2PaReady ||
-		ch3PaReady ||
-		ch4PaReady ||
-		chIdx === 4;
+	const paResolved = ch2PaReady || ch3PaReady || ch4PaReady || chIdx === 4;
+
+	// Clean persistent badge on the right side of paToMem arrow (BUG #2 FIX)
+	const paToMemBadge =
+		chIdx === 1 && (ch2PaToMem > 0.02 || ch2MemDone)
+			? { text: "1次访存", color: C.emerald, bg: C.emeraldBg }
+			: chIdx === 2 && (ch3PaToMem > 0.02 || ch3MemDone)
+				? { text: "第2次访存", color: C.amber, bg: C.amberBg }
+				: chIdx === 3 && (ch4PaToMem > 0.02 || ch4MemDone)
+					? { text: "重执访存", color: C.rose, bg: C.roseBg }
+					: null;
 
 	// Dynamic TLB entries reflecting state across chapters
 	const tlbRows = [
@@ -645,9 +1014,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 					pathLabel: "地址拆分",
 					latency: "0 ns",
 					steps: [
-						{ text: "CPU 发出 32b 逻辑地址", done: lf >= 20 },
-						{ text: "高 20b → VPN 0x00003", done: lf >= 75 },
-						{ text: "低 12b → Offset 0x1A4", done: lf >= 130 },
+						{ text: "CPU 发出 32b 逻辑地址", done: stepReached(0, 0, 0.3) },
+						{ text: "高 20b → VPN 0x00003", done: stepReached(0, 0, 0.85) },
+						{ text: "低 12b → Offset 0x1A4 直通", done: stepReached(0, 1, 0.85) },
 					],
 				}
 			: chIdx === 1
@@ -657,9 +1026,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						pathLabel: "路径 A · TLB 命中",
 						latency: "110 ns",
 						steps: [
-							{ text: "查 TLB 快表 (10ns)", done: lf >= 45 },
-							{ text: "命中得 PPN 0x0000A", done: lf >= 75 },
-							{ text: "拼接 PA 访存取数 (100ns)", done: lf >= 175 },
+							{ text: "查 TLB 快表命中 (10ns)", done: ch2TlbHit },
+							{ text: "拼接 PA = 0x0000A1A4", done: ch2PaReady },
+							{ text: "仅 1 次主存访存取数 (100ns)", done: ch2MemDone },
 						],
 					}
 				: chIdx === 2
@@ -669,9 +1038,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							pathLabel: "路径 B · 慢表命中",
 							latency: "210 ns",
 							steps: [
-								{ text: "TLB 未命中 (10ns)", done: lf >= 58 },
-								{ text: "第1次访存查页表 → V=1", done: lf >= 115 },
-								{ text: "回填 TLB + 第2次访存取数", done: lf >= 215 },
+								{ text: "TLB 未命中 (10ns)", done: stepReached(2, 0, 0.45) },
+								{ text: "第1次访存查页表 → V=1 & 回填", done: ch3TlbRefilled },
+								{ text: "拼接 PA + 第2次访存取数", done: ch3MemDone },
 							],
 						}
 					: chIdx === 3
@@ -681,48 +1050,49 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								pathLabel: "路径 C · 缺页中断",
 								latency: "~8 ms",
 								steps: [
-									{ text: "页表 V=0 触发缺页中断", done: lf >= 85 },
-									{ text: "Disk#42 换入页框 0x0002E", done: lf >= 165 },
-									{ text: "更新页表/TLB 并重执指令", done: lf >= 250 },
+									{ text: "页表 V=0 触发缺页中断", done: stepReached(3, 0, 0.88) },
+									{ text: "Disk#42 换入页框 0x0002E", done: ch4PtUpdated },
+									{ text: "更新页表/TLB 并重执原指令", done: ch4MemDone },
 								],
 							}
 						: {
 								memCount: ch5CacheMissPhase ? "1 次主存(补块)" : "0 次主存",
 								memColor: ch5CacheMissPhase ? C.amber : C.sky,
-								pathLabel: ch5CacheMissPhase
-									? "Cache 缺失 → 读主存"
-									: "Cache 命中直返",
+								pathLabel: ch5ComboFocus
+									? "408 铁律组合判定"
+									: ch5CacheMissPhase
+										? "Cache 缺失 → 读主存"
+										: "Cache 命中直返",
 								latency: ch5CacheMissPhase ? "~111 ns" : "~11 ns",
 								steps: [
-									{ text: "PA 拆 Tag/Index/Offset", done: lf >= 25 },
-									{ text: "Set 0x06 Tag 比较命中", done: lf >= 75 },
-									{ text: "缺失则按 64B 块补入", done: lf >= 185 },
+									{ text: "PA 拆 Tag/Index/Offset 命中", done: stepReached(4, 0, 0.75) },
+									{ text: "缺失则按 64B 块从主存补入", done: stepReached(4, 1, 0.85) },
+									{ text: "掌握 TLB/页表/Cache 非法组合", done: stepReached(4, 2, 0.3) },
 								],
 							};
 
-	// Dynamic explanation line that reflects live sub-step
-	const dynamicDetail =
-		chIdx === 0
-			? lf < 115
-				? "CPU 发出 32 位逻辑地址 0x000031A4，按 4KB 页面（2¹²B）自动划分为 20 位虚页号 VPN 与 12 位页内偏移 Offset。"
-				: "页内偏移 Offset = 0x1A4 在地址变换中保持原样，直接送入物理地址低 12 位，只需翻译高 20 位 VPN。"
-			: chIdx === 1
-				? lf < 90
-					? "将 VPN = 0x00003 送入全相联高速快表 TLB 并行比较，瞬间命中有效表项，读出物理页框号 PPN = 0x0000A。"
-					: "无需访问主存页表！PPN 0x0000A 与 Offset 0x1A4 拼得物理地址 0x0000A1A4，仅需 1 次主存访问读取数据。"
-				: chIdx === 2
-					? lf < 115
-						? "VPN = 0x00005 在 TLB 中未命中（Miss），硬件转而执行第 1 次主存访问，按页表基址+页号查询主存页表。"
-						: "主存页表有效位 V=1 命中，得到页框 0x0001C；立即回填 TLB（替换旧项），再拼出 0x0001C2C8 进行第 2 次访存。"
-					: chIdx === 3
-						? lf < 155
-							? "VPN = 0x00007 既不在 TLB，主存页表有效位也为 V=0！CPU 触发缺页中断（内中断），暂停当前指令并陷入操作系统。"
-							: lf < 245
-								? "缺页处理程序定位外存 Disk#42，将页面调入空闲页框 0x0002E，并将页表项修改为 V=1、PPN=0x0002E。"
-								: "更新页表与 TLB 后返回用户态，重新执行引发缺页的那条指令，顺利拼出物理地址 0x0002E3F0。"
-						: lf < 175
-							? "得到物理地址 0x0000A1A4 后按 Cache 结构拆分：Tag=0x0000A、Set Index=0x06、块内偏移=0x24，命中 Cache 直接返 CPU！"
-							: "若 Cache 未命中（Tag 不符或 V=0），则按物理地址访问主存 DRAM 调入 64B 块；注意缺页时 Cache 绝不可能命中。";
+	// Current Beat text & styling for the upgraded Teaching Guide Card
+	const guideMeta =
+		beatPhase === "read"
+			? {
+					prefix: "📖 先看这一步：",
+					text: activeStep.readText,
+					prefixColor: ch.accent,
+					cardBg: "#FFFFFF",
+				}
+			: beatPhase === "animate"
+				? {
+						prefix: "▶ 正在演示：",
+						text: activeStep.animateText,
+						prefixColor: ch.accent,
+						cardBg: "#FFFFFF",
+					}
+				: {
+						prefix: "✓ 本步结论：",
+						text: activeStep.confirmText,
+						prefixColor: C.emerald,
+						cardBg: "#F8FAFC",
+					};
 
 	// Which combo row to highlight
 	const activeComboIds: string[] =
@@ -733,12 +1103,14 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 				: chIdx === 3
 					? ["all-miss"]
 					: chIdx === 4
-						? lf < 150
+						? stepIdx === 0
 							? ["all-hit"]
-							: ["impossible-tlb", "impossible-cache"]
+							: stepIdx === 1
+								? ["tlb-miss-hit"]
+								: ["impossible-tlb", "impossible-cache"]
 						: [];
 
-	const currentSec = (frame / VIDEO_FPS).toFixed(1).padStart(4, "0");
+	const currentSec = (frame / VIDEO_FPS).toFixed(1).padStart(5, "0");
 
 	return (
 		<AbsoluteFill
@@ -746,39 +1118,39 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 				backgroundColor: C.bg,
 				fontFamily: FONT_SANS,
 				color: C.textPrimary,
-				padding: "16px 22px 14px 22px",
+				padding: "12px 20px 10px 20px",
 				display: "flex",
 				flexDirection: "column",
-				gap: 10,
+				gap: 8,
 				boxSizing: "border-box",
 				overflow: "hidden",
 			}}
 		>
 			{/* ==================================================================
-			    BAND 1: TOP BAR
+			    BAND 1: TOP BAR (42px)
 			    ================================================================== */}
 			<div
 				style={{
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "space-between",
-					height: 48,
+					height: 42,
 					flexShrink: 0,
 				}}
 			>
-				<div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+				<div style={{ display: "flex", alignItems: "center", gap: 11 }}>
 					<div
 						style={{
 							width: 5,
-							height: 38,
+							height: 36,
 							borderRadius: 4,
-							backgroundColor: C.indigo,
+							backgroundColor: ch.accent,
 						}}
 					/>
-					<div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+					<div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
 						<div
 							style={{
-								fontSize: 20,
+								fontSize: 19,
 								fontWeight: 800,
 								letterSpacing: "-0.01em",
 								lineHeight: 1.2,
@@ -789,19 +1161,19 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						</div>
 						<div
 							style={{
-								fontSize: 12,
+								fontSize: 11.5,
 								fontWeight: 500,
 								color: C.textSecondary,
 								lineHeight: 1.2,
 							}}
 						>
 							408 操作系统 + 计算机组成原理 · 32位分页虚存、TLB 快表与 Cache
-							协同访存流水线
+							协同访存流水线（慢速精讲版）
 						</div>
 					</div>
 				</div>
 
-				<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+				<div style={{ display: "flex", alignItems: "center", gap: 9 }}>
 					{/* 5-Chapter Progress Dots */}
 					<div style={{ display: "flex", alignItems: "center", gap: 5 }}>
 						{CHAPTERS.map((item, idx) => {
@@ -828,12 +1200,12 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 					{/* Active Chapter Pill */}
 					<div
 						style={{
-							padding: "5px 12px",
+							padding: "4px 12px",
 							borderRadius: 999,
 							backgroundColor: ch.accentBg,
 							border: `1.5px solid ${ch.accent}`,
 							color: ch.accent,
-							fontSize: 12.5,
+							fontSize: 12,
 							fontWeight: 700,
 							transform: `scale(${interpolate(chPop, [0, 1], [0.94, 1])})`,
 							whiteSpace: "nowrap",
@@ -845,96 +1217,194 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 					{/* Frame Counter */}
 					<div
 						style={{
-							padding: "5px 10px",
+							padding: "4px 9px",
 							borderRadius: 8,
 							backgroundColor: C.card,
 							border: `1px solid ${C.border}`,
 							fontFamily: FONT_MONO,
-							fontSize: 11.5,
+							fontSize: 11,
 							fontWeight: 600,
 							color: C.textSecondary,
 							whiteSpace: "nowrap",
 						}}
 					>
-						{String(frame).padStart(4, "0")}/{DURATION_IN_FRAMES} · {currentSec}
-						s
+						{String(frame).padStart(4, "0")}/{DURATION_IN_FRAMES} · {currentSec}s
 					</div>
 				</div>
 			</div>
 
 			{/* ==================================================================
-			    BAND 2: DYNAMIC EXPLANATION & FORMULA CARD
+			    BAND 2: UPGRADED 教学要点引导卡 (3-Beat Rhythm Banner, 76px)
 			    ================================================================== */}
 			<div
 				style={{
 					display: "flex",
-					alignItems: "center",
+					flexDirection: "column",
 					justifyContent: "space-between",
-					gap: 14,
-					padding: "9px 14px",
-					borderRadius: 10,
-					backgroundColor: C.card,
-					border: `1px solid ${C.border}`,
-					borderLeft: `4px solid ${ch.accent}`,
-					height: 54,
+					gap: 5,
+					padding: "8px 14px",
+					borderRadius: 11,
+					backgroundColor: guideMeta.cardBg,
+					border: `1.5px solid ${beatPhase === "read" ? ch.accent : C.border}`,
+					borderLeft: `5px solid ${beatPhase === "confirm" ? C.emerald : ch.accent}`,
+					height: 82,
 					flexShrink: 0,
 					boxSizing: "border-box",
+					boxShadow:
+						beatPhase === "read"
+							? `0 2px 10px ${ch.accent}18`
+							: "0 1px 3px rgba(15,23,42,0.04)",
 				}}
 			>
+				{/* Top sub-row: Step badge + 3-Beat Phase Indicator + Formula Pill */}
 				<div
 					style={{
 						display: "flex",
 						alignItems: "center",
+						justifyContent: "space-between",
 						gap: 10,
-						flex: 1,
-						minWidth: 0,
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+						<span
+							style={{
+								padding: "2px 8px",
+								borderRadius: 6,
+								backgroundColor: ch.accent,
+								color: "#FFFFFF",
+								fontSize: 11,
+								fontWeight: 800,
+								fontFamily: FONT_MONO,
+								flexShrink: 0,
+							}}
+						>
+							STEP {ch.num} · {stepIdx + 1}/{chSteps.length}
+						</span>
+
+						{/* 3-Beat Rhythm Indicator */}
+						<div
+							style={{
+								display: "flex",
+								alignItems: "center",
+								gap: 5,
+								fontSize: 11,
+							}}
+						>
+							{(
+								[
+									{ key: "read", label: "① 先读要点（停顿）" },
+									{ key: "animate", label: "② 路径演示" },
+									{ key: "confirm", label: "③ 状态确认" },
+								] as const
+							).map((b, bIdx) => {
+								const isCur = beatPhase === b.key;
+								const isDone =
+									(beatPhase === "animate" && b.key === "read") ||
+									(beatPhase === "confirm" && b.key !== "confirm");
+								const activeColor =
+									b.key === "confirm" ? C.emerald : ch.accent;
+								return (
+									<React.Fragment key={b.key}>
+										{bIdx > 0 ? (
+											<span style={{ color: C.textMuted, fontWeight: 700 }}>
+												→
+											</span>
+										) : null}
+										<span
+											style={{
+												padding: "2px 8px",
+												borderRadius: 999,
+												backgroundColor: isCur
+													? activeColor
+													: isDone
+														? C.cardAlt
+														: "transparent",
+												border: `1px solid ${
+													isCur ? activeColor : C.border
+												}`,
+												color: isCur
+													? "#FFFFFF"
+													: isDone
+														? C.textSecondary
+														: C.textMuted,
+												fontWeight: isCur ? 800 : 600,
+												whiteSpace: "nowrap",
+											}}
+										>
+											{b.label}
+										</span>
+									</React.Fragment>
+								);
+							})}
+
+							{/* Subtle Beat Progress Bar */}
+							<div
+								style={{
+									width: 48,
+									height: 5,
+									borderRadius: 999,
+									backgroundColor: C.cardAlt,
+									overflow: "hidden",
+									marginLeft: 2,
+								}}
+							>
+								<div
+									style={{
+										width: `${Math.round(beatProgress * 100)}%`,
+										height: "100%",
+										borderRadius: 999,
+										backgroundColor:
+											beatPhase === "confirm" ? C.emerald : ch.accent,
+									}}
+								/>
+							</div>
+						</div>
+					</div>
+
+					{/* Formula Pill */}
+					<div
+						style={{
+							padding: "3px 10px",
+							borderRadius: 7,
+							backgroundColor: C.card,
+							border: `1px solid ${C.border}`,
+							fontFamily: FONT_MONO,
+							fontSize: 11,
+							fontWeight: 700,
+							color: ch.accent,
+							whiteSpace: "nowrap",
+							flexShrink: 0,
+						}}
+					>
+						{ch.formula}
+					</div>
+				</div>
+
+				{/* Bottom sub-row: Large, Airy Plain-Language Explanation */}
+				<div
+					style={{
+						fontSize: 13.5,
+						fontWeight: 600,
+						color: C.textPrimary,
+						lineHeight: 1.38,
+						opacity: interpolate(stepPop, [0, 1], [0.72, 1]),
 					}}
 				>
 					<span
 						style={{
-							padding: "2px 8px",
-							borderRadius: 6,
-							backgroundColor: ch.accent,
-							color: "#FFFFFF",
-							fontSize: 11,
-							fontWeight: 700,
-							flexShrink: 0,
+							color: guideMeta.prefixColor,
+							fontWeight: 800,
+							marginRight: 4,
 						}}
 					>
-						STEP {ch.num}
+						{guideMeta.prefix}
 					</span>
-					<div
-						style={{
-							fontSize: 13,
-							fontWeight: 600,
-							color: C.textPrimary,
-							lineHeight: 1.35,
-						}}
-					>
-						{dynamicDetail}
-					</div>
-				</div>
-
-				<div
-					style={{
-						padding: "6px 12px",
-						borderRadius: 8,
-						backgroundColor: C.bg,
-						border: `1px solid ${C.border}`,
-						fontFamily: FONT_MONO,
-						fontSize: 11.5,
-						fontWeight: 700,
-						color: ch.accent,
-						whiteSpace: "nowrap",
-						flexShrink: 0,
-					}}
-				>
-					{ch.formula}
+					{guideMeta.text}
 				</div>
 			</div>
 
 			{/* ==================================================================
-			    BAND 3: DUAL-VIEW CORE AREA (flex: 1)
+			    BAND 3: DUAL-VIEW CORE AREA (flex: 1, ~532px)
 			    ================================================================== */}
 			<div
 				style={{
@@ -949,12 +1419,12 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 				    -------------------------------------------------------------- */}
 				<div
 					style={{
-						flex: 1.54,
+						flex: 1.56,
 						minWidth: 0,
 						backgroundColor: C.card,
 						border: `1px solid ${C.border}`,
 						borderRadius: 12,
-						padding: "8px 10px",
+						padding: "7px 10px",
 						display: "flex",
 						flexDirection: "column",
 						position: "relative",
@@ -966,14 +1436,14 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "space-between",
-							marginBottom: 4,
+							marginBottom: 3,
 							padding: "0 4px",
 							flexShrink: 0,
 						}}
 					>
 						<div
 							style={{
-								fontSize: 12.5,
+								fontSize: 12,
 								fontWeight: 700,
 								color: C.textPrimary,
 								display: "flex",
@@ -995,7 +1465,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						<div
 							style={{
 								fontFamily: FONT_MONO,
-								fontSize: 11,
+								fontSize: 10.5,
 								color: C.textMuted,
 							}}
 						>
@@ -1005,7 +1475,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 
 					<div style={{ flex: 1, minHeight: 0 }}>
 						<svg
-							viewBox="0 0 760 510"
+							viewBox="0 0 776 510"
 							width="100%"
 							height="100%"
 							preserveAspectRatio="xMidYMid meet"
@@ -1039,7 +1509,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* CPU -> VA */}
 							<WirePath
 								points={WIRES.cpuToVa}
-								active={chIdx === 0 || chIdx === 1 || chIdx === 2 || chIdx === 3}
+								active={chIdx >= 0 && chIdx <= 3}
 								color={C.indigo}
 								markerId="arrow-indigo"
 							/>
@@ -1049,35 +1519,50 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								points={WIRES.vpnToTlb}
 								active={chIdx >= 1 && chIdx <= 3}
 								color={C.indigo}
-								markerId={chIdx >= 1 && chIdx <= 3 ? "arrow-indigo" : "arrow-muted"}
+								markerId={
+									chIdx >= 1 && chIdx <= 3 ? "arrow-indigo" : "arrow-muted"
+								}
 							/>
 
-							{/* VA.Offset -> PA.Offset direct bypass */}
+							{/* VA.Offset -> PA.Offset clean right-margin bypass (BUG #1 FIXED) */}
 							<WirePath
 								points={WIRES.offsetBypass}
 								active={chIdx >= 0 && chIdx <= 3}
 								color={C.sky}
 								markerId="arrow-sky"
 							/>
-							<text
-								x={556}
-								y={246}
-								fill={C.sky}
-								fontSize={9.5}
-								fontWeight={700}
-								fontFamily={FONT_SANS}
-								transform="rotate(-90 556 246)"
-							>
-								Offset 12b 直通
-							</text>
+							{/* Horizontal pill badge in completely open empty channel (y=290, above Cache) */}
+							<g>
+								<rect
+									x={504}
+									y={280}
+									width={136}
+									height={20}
+									rx={10}
+									fill={chIdx <= 3 ? C.skyBg : C.cardAlt}
+									stroke={chIdx <= 3 ? C.sky : C.border}
+									strokeWidth={1.3}
+								/>
+								<text
+									x={572}
+									y={293.5}
+									textAnchor="middle"
+									fill={chIdx <= 3 ? C.sky : C.textMuted}
+									fontSize={10}
+									fontWeight={800}
+									fontFamily={FONT_SANS}
+								>
+									Offset 12b 原样直通
+								</text>
+							</g>
 
-							{/* TLB -> PA (Path A Hit) */}
+							{/* TLB -> PA (Path A Hit / Ch4 Restart) */}
 							<WirePath
 								points={WIRES.tlbToPa}
-								active={ch2TlbHit || (chIdx === 3 && ch4TlbUpdated) || chIdx === 4}
+								active={ch2TlbHit || ch4TlbUpdated || chIdx === 4}
 								color={C.emerald}
 								markerId={
-									ch2TlbHit || (chIdx === 3 && ch4TlbUpdated) || chIdx === 4
+									ch2TlbHit || ch4TlbUpdated || chIdx === 4
 										? "arrow-emerald"
 										: "arrow-muted"
 								}
@@ -1086,7 +1571,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								x={120}
 								y={296}
 								textAnchor="end"
-								fill={ch2TlbHit ? C.emerald : C.textMuted}
+								fill={ch2TlbHit || ch4TlbUpdated ? C.emerald : C.textMuted}
 								fontSize={9.5}
 								fontWeight={700}
 								fontFamily={FONT_SANS}
@@ -1097,18 +1582,21 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* TLB -> PT (Miss) */}
 							<WirePath
 								points={WIRES.tlbToPt}
-								active={chIdx === 2 || chIdx === 3}
+								active={
+									(chIdx === 2 && (ch3TlbMiss || ch3PtHit)) ||
+									(chIdx === 3 && (ch4TlbMiss || ch4PageFault || ch4PtUpdated))
+								}
 								color={chIdx === 3 ? C.rose : C.amber}
 								markerId={
-									chIdx === 3
+									chIdx === 3 && (ch4TlbMiss || ch4PageFault || ch4PtUpdated)
 										? "arrow-rose"
-										: chIdx === 2
+										: chIdx === 2 && (ch3TlbMiss || ch3PtHit)
 											? "arrow-amber"
 											: "arrow-muted"
 								}
 							/>
 							<text
-								x={261}
+								x={258}
 								y={170}
 								textAnchor="middle"
 								fill={chIdx === 2 || chIdx === 3 ? C.amber : C.textMuted}
@@ -1121,17 +1609,25 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* PT -> TLB (Refill) */}
 							<WirePath
 								points={WIRES.ptRefillTlb}
-								active={ch3TlbRefilled || ch4TlbUpdated || ch3PtRefill > 0 || ch4PtRefill > 0}
+								active={
+									ch3TlbRefilled ||
+									ch4TlbUpdated ||
+									ch3PtRefill > 0 ||
+									ch4PtRefill > 0
+								}
 								color={C.indigo}
 								dashed
 								markerId={
-									ch3TlbRefilled || ch4TlbUpdated || ch3PtRefill > 0 || ch4PtRefill > 0
+									ch3TlbRefilled ||
+									ch4TlbUpdated ||
+									ch3PtRefill > 0 ||
+									ch4PtRefill > 0
 										? "arrow-indigo"
 										: "arrow-muted"
 								}
 							/>
 							<text
-								x={261}
+								x={258}
 								y={232}
 								textAnchor="middle"
 								fill={
@@ -1151,19 +1647,27 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								markerId={ch3PtHit ? "arrow-amber" : "arrow-muted"}
 							/>
 
-							{/* PT -> Disk (Page Fault) */}
+							{/* PT -> Disk (Page Fault) — completely clear gap x=524..564 */}
 							<WirePath
 								points={WIRES.ptToDisk}
-								active={chIdx === 3 && lf >= 85}
+								active={chIdx === 3 && (ch4PageFault || ch4PtUpdated)}
 								color={C.rose}
-								markerId={chIdx === 3 && lf >= 85 ? "arrow-rose" : "arrow-muted"}
+								markerId={
+									chIdx === 3 && (ch4PageFault || ch4PtUpdated)
+										? "arrow-rose"
+										: "arrow-muted"
+								}
 							/>
 							<text
-								x={550}
+								x={544}
 								y={166}
 								textAnchor="middle"
-								fill={chIdx === 3 && lf >= 85 ? C.rose : C.textMuted}
-								fontSize={9}
+								fill={
+									chIdx === 3 && (ch4PageFault || ch4PtUpdated)
+										? C.rose
+										: C.textMuted
+								}
+								fontSize={9.5}
 								fontWeight={700}
 							>
 								缺页
@@ -1172,19 +1676,25 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* Disk -> PT (Swap In) */}
 							<WirePath
 								points={WIRES.diskToPt}
-								active={chIdx === 3 && lf >= 158}
+								active={chIdx === 3 && (ch4DiskToPt > 0 || ch4PtUpdated)}
 								color={C.emerald}
 								dashed
 								markerId={
-									chIdx === 3 && lf >= 158 ? "arrow-emerald" : "arrow-muted"
+									chIdx === 3 && (ch4DiskToPt > 0 || ch4PtUpdated)
+										? "arrow-emerald"
+										: "arrow-muted"
 								}
 							/>
 							<text
-								x={550}
-								y={232}
+								x={544}
+								y={233}
 								textAnchor="middle"
-								fill={chIdx === 3 && lf >= 158 ? C.emerald : C.textMuted}
-								fontSize={9}
+								fill={
+									chIdx === 3 && (ch4DiskToPt > 0 || ch4PtUpdated)
+										? C.emerald
+										: C.textMuted
+								}
+								fontSize={9.5}
 								fontWeight={700}
 							>
 								调页
@@ -1213,6 +1723,30 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												: "arrow-muted"
 								}
 							/>
+							{/* BUG #2 FIX: Clean pill badge on the RIGHT side of paToMem arrow in open gap (y=390..410) */}
+							{paToMemBadge ? (
+								<g>
+									<rect
+										x={172}
+										y={390}
+										width={78}
+										height={20}
+										rx={10}
+										fill={paToMemBadge.color}
+									/>
+									<text
+										x={211}
+										y={403.5}
+										textAnchor="middle"
+										fill="#FFFFFF"
+										fontSize={10}
+										fontWeight={800}
+										fontFamily={FONT_SANS}
+									>
+										{paToMemBadge.text}
+									</text>
+								</g>
+							) : null}
 
 							{/* Cache -> Main Memory (Cache Miss Fill) */}
 							<WirePath
@@ -1223,8 +1757,8 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								markerId={ch5CacheMissPhase ? "arrow-amber" : "arrow-muted"}
 							/>
 							<text
-								x={403}
-								y={448}
+								x={404}
+								y={452}
 								textAnchor="middle"
 								fill={ch5CacheMissPhase ? C.amber : C.textMuted}
 								fontSize={8.5}
@@ -1350,9 +1884,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* Top-right 4KB Page Legend Badge */}
 							<g>
 								<rect
-									x={566}
+									x={564}
 									y={12}
-									width={178}
+									width={170}
 									height={56}
 									rx={10}
 									fill={C.cardAlt}
@@ -1360,7 +1894,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									strokeWidth={1.2}
 								/>
 								<text
-									x={655}
+									x={649}
 									y={34}
 									textAnchor="middle"
 									fill={C.textPrimary}
@@ -1370,7 +1904,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									分页参数（408 标准）
 								</text>
 								<text
-									x={655}
+									x={649}
 									y={53}
 									textAnchor="middle"
 									fill={C.textSecondary}
@@ -1387,21 +1921,25 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								<rect
 									x={16}
 									y={118}
-									width={230}
+									width={226}
 									height={150}
 									rx={10}
 									fill="#FFFFFF"
 									stroke={
 										ch2TlbHit
 											? C.emerald
-											: ch3TlbMiss || (chIdx === 3 && lf >= 42 && lf < 248)
+											: ch3TlbMiss || ch4TlbMiss
 												? C.amber
 												: ch3TlbRefilled || ch4TlbUpdated
 													? C.indigo
 													: C.border
 									}
 									strokeWidth={
-										ch2TlbHit || ch3TlbMiss || ch3TlbRefilled || ch4TlbUpdated
+										ch2TlbHit ||
+										ch3TlbMiss ||
+										ch4TlbMiss ||
+										ch3TlbRefilled ||
+										ch4TlbUpdated
 											? 2.2
 											: 1.5
 									}
@@ -1410,7 +1948,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								<rect
 									x={16}
 									y={118}
-									width={230}
+									width={226}
 									height={28}
 									rx={10}
 									fill={C.indigoBg}
@@ -1418,7 +1956,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								<rect
 									x={16}
 									y={136}
-									width={230}
+									width={226}
 									height={10}
 									fill={C.indigoBg}
 								/>
@@ -1435,7 +1973,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								{ch2TlbHit ? (
 									<g>
 										<rect
-											x={178}
+											x={174}
 											y={123}
 											width={58}
 											height={18}
@@ -1443,7 +1981,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											fill={C.emerald}
 										/>
 										<text
-											x={207}
+											x={203}
 											y={135}
 											textAnchor="middle"
 											fill="#FFFFFF"
@@ -1453,10 +1991,10 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											HIT 命中
 										</text>
 									</g>
-								) : ch3TlbMiss || (chIdx === 3 && lf >= 42 && lf < 248) ? (
+								) : ch3TlbMiss || ch4TlbMiss ? (
 									<g>
 										<rect
-											x={176}
+											x={172}
 											y={123}
 											width={60}
 											height={18}
@@ -1464,7 +2002,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											fill={C.amber}
 										/>
 										<text
-											x={206}
+											x={202}
 											y={135}
 											textAnchor="middle"
 											fill="#FFFFFF"
@@ -1477,7 +2015,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								) : ch3TlbRefilled || ch4TlbUpdated ? (
 									<g>
 										<rect
-											x={176}
+											x={172}
 											y={123}
 											width={60}
 											height={18}
@@ -1485,7 +2023,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											fill={C.indigo}
 										/>
 										<text
-											x={206}
+											x={202}
 											y={135}
 											textAnchor="middle"
 											fill="#FFFFFF"
@@ -1499,7 +2037,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 
 								{/* Column headers */}
 								<text
-									x={30}
+									x={28}
 									y={160}
 									fill={C.textMuted}
 									fontSize={9.5}
@@ -1509,7 +2047,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									VPN
 								</text>
 								<text
-									x={116}
+									x={114}
 									y={160}
 									textAnchor="middle"
 									fill={C.textMuted}
@@ -1520,7 +2058,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									V
 								</text>
 								<text
-									x={160}
+									x={156}
 									y={160}
 									fill={C.textMuted}
 									fontSize={9.5}
@@ -1532,7 +2070,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								<line
 									x1={24}
 									y1={165}
-									x2={238}
+									x2={234}
 									y2={165}
 									stroke={C.border}
 									strokeWidth={1}
@@ -1560,13 +2098,13 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											<rect
 												x={22}
 												y={ry}
-												width={218}
+												width={214}
 												height={21}
 												rx={4}
 												fill={bg}
 											/>
 											<text
-												x={30}
+												x={28}
 												y={ry + 14}
 												fill={txtColor}
 												fontSize={10.5}
@@ -1576,7 +2114,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												{row.vpn}
 											</text>
 											<text
-												x={116}
+												x={114}
 												y={ry + 14}
 												textAnchor="middle"
 												fill={C.emerald}
@@ -1587,7 +2125,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												{row.valid}
 											</text>
 											<text
-												x={160}
+												x={156}
 												y={ry + 14}
 												fill={txtColor}
 												fontSize={10.5}
@@ -1604,9 +2142,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* ==================== 4. PAGE TABLE (DRAM) ==================== */}
 							<g>
 								<rect
-									x={276}
+									x={274}
 									y={118}
-									width={258}
+									width={250}
 									height={150}
 									rx={10}
 									fill="#FFFFFF"
@@ -1622,22 +2160,22 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									}
 								/>
 								<rect
-									x={276}
+									x={274}
 									y={118}
-									width={258}
+									width={250}
 									height={28}
 									rx={10}
 									fill={C.amberBg}
 								/>
 								<rect
-									x={276}
+									x={274}
 									y={136}
-									width={258}
+									width={250}
 									height={10}
 									fill={C.amberBg}
 								/>
 								<text
-									x={286}
+									x={284}
 									y={136}
 									fill={C.amber}
 									fontSize={11.5}
@@ -1648,7 +2186,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								{ch3PtHit ? (
 									<g>
 										<rect
-											x={466}
+											x={456}
 											y={123}
 											width={60}
 											height={18}
@@ -1656,7 +2194,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											fill={C.emerald}
 										/>
 										<text
-											x={496}
+											x={486}
 											y={135}
 											textAnchor="middle"
 											fill="#FFFFFF"
@@ -1669,7 +2207,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								) : ch4PageFault ? (
 									<g>
 										<rect
-											x={458}
+											x={448}
 											y={123}
 											width={68}
 											height={18}
@@ -1677,7 +2215,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											fill={C.rose}
 										/>
 										<text
-											x={492}
+											x={482}
 											y={135}
 											textAnchor="middle"
 											fill="#FFFFFF"
@@ -1690,7 +2228,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								) : ch4PtUpdated ? (
 									<g>
 										<rect
-											x={462}
+											x={452}
 											y={123}
 											width={64}
 											height={18}
@@ -1698,7 +2236,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											fill={C.emerald}
 										/>
 										<text
-											x={494}
+											x={484}
 											y={135}
 											textAnchor="middle"
 											fill="#FFFFFF"
@@ -1711,7 +2249,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								) : null}
 
 								<text
-									x={290}
+									x={286}
 									y={160}
 									fill={C.textMuted}
 									fontSize={9.5}
@@ -1721,7 +2259,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									VPN
 								</text>
 								<text
-									x={380}
+									x={374}
 									y={160}
 									textAnchor="middle"
 									fill={C.textMuted}
@@ -1732,7 +2270,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									有效位V
 								</text>
 								<text
-									x={430}
+									x={424}
 									y={160}
 									fill={C.textMuted}
 									fontSize={9.5}
@@ -1742,9 +2280,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									页框 / 辅存
 								</text>
 								<line
-									x1={284}
+									x1={282}
 									y1={165}
-									x2={526}
+									x2={516}
 									y2={165}
 									stroke={C.border}
 									strokeWidth={1}
@@ -1769,15 +2307,15 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									return (
 										<g key={row.vpn}>
 											<rect
-												x={282}
+												x={280}
 												y={ry}
-												width={246}
+												width={238}
 												height={21}
 												rx={4}
 												fill={bg}
 											/>
 											<text
-												x={290}
+												x={286}
 												y={ry + 14}
 												fill={txtColor}
 												fontSize={10.5}
@@ -1787,7 +2325,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												{row.vpn}
 											</text>
 											<text
-												x={380}
+												x={374}
 												y={ry + 14}
 												textAnchor="middle"
 												fill={row.valid === "1" ? C.emerald : C.rose}
@@ -1798,7 +2336,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												{row.valid}
 											</text>
 											<text
-												x={430}
+												x={424}
 												y={ry + 14}
 												fill={txtColor}
 												fontSize={10.5}
@@ -1815,9 +2353,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* ==================== 5. DISK / SWAP SPACE ==================== */}
 							<g>
 								<rect
-									x={566}
+									x={564}
 									y={118}
-									width={178}
+									width={170}
 									height={150}
 									rx={10}
 									fill="#FFFFFF"
@@ -1831,22 +2369,22 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									strokeWidth={ch4DiskActive || ch4PtUpdated ? 2.2 : 1.5}
 								/>
 								<rect
-									x={566}
+									x={564}
 									y={118}
-									width={178}
+									width={170}
 									height={28}
 									rx={10}
 									fill={C.roseBg}
 								/>
 								<rect
-									x={566}
+									x={564}
 									y={136}
-									width={178}
+									width={170}
 									height={10}
 									fill={C.roseBg}
 								/>
 								<text
-									x={578}
+									x={576}
 									y={136}
 									fill={C.rose}
 									fontSize={11.5}
@@ -1857,22 +2395,22 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 
 								{/* Disk Platter Icon */}
 								<ellipse
-									cx={655}
+									cx={649}
 									cy={170}
-									rx={44}
+									rx={42}
 									ry={10}
 									fill={ch4DiskActive ? C.roseBg : C.cardAlt}
 									stroke={ch4DiskActive ? C.rose : "#94A3B8"}
 									strokeWidth={1.5}
 								/>
 								<path
-									d="M 611 170 L 611 196 A 44 10 0 0 0 699 196 L 699 170"
+									d="M 607 170 L 607 196 A 42 10 0 0 0 691 196 L 691 170"
 									fill={ch4DiskActive ? "#FFF1F2" : C.card}
 									stroke={ch4DiskActive ? C.rose : "#94A3B8"}
 									strokeWidth={1.5}
 								/>
 								<text
-									x={655}
+									x={649}
 									y={192}
 									textAnchor="middle"
 									fill={ch4DiskActive ? C.rose : C.textPrimary}
@@ -1884,7 +2422,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								</text>
 
 								<text
-									x={655}
+									x={649}
 									y={224}
 									textAnchor="middle"
 									fill={C.textSecondary}
@@ -1895,7 +2433,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								</text>
 
 								<rect
-									x={582}
+									x={576}
 									y={235}
 									width={146}
 									height={22}
@@ -1909,7 +2447,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									}
 								/>
 								<text
-									x={655}
+									x={649}
 									y={250}
 									textAnchor="middle"
 									fill={
@@ -2086,23 +2624,31 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							<g>
 								<rect
 									x={16}
-									y={418}
+									y={420}
 									width={370}
 									height={76}
 									rx={10}
 									fill="#FFFFFF"
 									stroke={
-										ch2PaReady || ch3PaReady || ch5CacheMissPhase
+										ch2MemDone ||
+										ch3MemDone ||
+										ch4MemDone ||
+										ch5CacheMissPhase
 											? ch.accent
 											: C.border
 									}
 									strokeWidth={
-										ch2PaReady || ch3PaReady || ch5CacheMissPhase ? 2 : 1.5
+										ch2MemDone ||
+										ch3MemDone ||
+										ch4MemDone ||
+										ch5CacheMissPhase
+											? 2
+											: 1.5
 									}
 								/>
 								<text
 									x={28}
-									y={436}
+									y={438}
 									fill={C.textPrimary}
 									fontSize={11}
 									fontWeight={800}
@@ -2111,7 +2657,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								</text>
 								<text
 									x={374}
-									y={436}
+									y={438}
 									textAnchor="end"
 									fill={C.textMuted}
 									fontSize={10}
@@ -2124,14 +2670,14 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									{
 										frameId: "0x0000A",
 										vpn: "VPN 3",
-										active: ch2PaReady || ch5CacheMissPhase,
+										active: ch2MemDone || ch5CacheMissPhase,
 										color: C.emerald,
 										bg: C.emeraldBg,
 									},
 									{
 										frameId: "0x0001C",
 										vpn: "VPN 5",
-										active: ch3PaReady,
+										active: ch3MemDone,
 										color: C.amber,
 										bg: C.amberBg,
 									},
@@ -2148,7 +2694,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 										<g key={blk.frameId}>
 											<rect
 												x={bx}
-												y={445}
+												y={447}
 												width={110}
 												height={38}
 												rx={7}
@@ -2158,7 +2704,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											/>
 											<text
 												x={bx + 55}
-												y={461}
+												y={463}
 												textAnchor="middle"
 												fill={blk.active ? blk.color : C.textPrimary}
 												fontSize={10.5}
@@ -2169,7 +2715,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											</text>
 											<text
 												x={bx + 55}
-												y={476}
+												y={478}
 												textAnchor="middle"
 												fill={blk.active ? blk.color : C.textSecondary}
 												fontSize={9.5}
@@ -2185,10 +2731,10 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							{/* ==================== 8. CACHE (SRAM) ==================== */}
 							<g>
 								<rect
-									x={420}
-									y={304}
-									width={324}
-									height={190}
+									x={422}
+									y={312}
+									width={322}
+									height={184}
 									rx={10}
 									fill="#FFFFFF"
 									stroke={
@@ -2201,23 +2747,23 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									strokeWidth={chIdx === 4 ? 2.2 : 1.5}
 								/>
 								<rect
-									x={420}
-									y={304}
-									width={324}
-									height={28}
+									x={422}
+									y={312}
+									width={322}
+									height={26}
 									rx={10}
 									fill={C.skyBg}
 								/>
 								<rect
-									x={420}
-									y={322}
-									width={324}
+									x={422}
+									y={328}
+									width={322}
 									height={10}
 									fill={C.skyBg}
 								/>
 								<text
-									x={432}
-									y={322}
+									x={434}
+									y={329}
 									fill={C.sky}
 									fontSize={11.5}
 									fontWeight={800}
@@ -2228,7 +2774,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									<g>
 										<rect
 											x={664}
-											y={309}
+											y={316}
 											width={70}
 											height={18}
 											rx={9}
@@ -2236,7 +2782,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 										/>
 										<text
 											x={699}
-											y={321}
+											y={328}
 											textAnchor="middle"
 											fill="#FFFFFF"
 											fontSize={9.5}
@@ -2249,7 +2795,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									<g>
 										<rect
 											x={662}
-											y={309}
+											y={316}
 											width={72}
 											height={18}
 											rx={9}
@@ -2257,7 +2803,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 										/>
 										<text
 											x={698}
-											y={321}
+											y={328}
 											textAnchor="middle"
 											fill="#FFFFFF"
 											fontSize={9.5}
@@ -2270,8 +2816,8 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 
 								{/* Cache Table Headers */}
 								<text
-									x={434}
-									y={347}
+									x={436}
+									y={352}
 									fill={C.textMuted}
 									fontSize={9.5}
 									fontWeight={700}
@@ -2280,8 +2826,8 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									Set
 								</text>
 								<text
-									x={482}
-									y={347}
+									x={484}
+									y={352}
 									textAnchor="middle"
 									fill={C.textMuted}
 									fontSize={9.5}
@@ -2291,8 +2837,8 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									V
 								</text>
 								<text
-									x={512}
-									y={347}
+									x={514}
+									y={352}
 									fill={C.textMuted}
 									fontSize={9.5}
 									fontWeight={700}
@@ -2302,7 +2848,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								</text>
 								<text
 									x={612}
-									y={347}
+									y={352}
 									fill={C.textMuted}
 									fontSize={9.5}
 									fontWeight={700}
@@ -2311,10 +2857,10 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									64B Data Block
 								</text>
 								<line
-									x1={428}
-									y1={352}
+									x1={430}
+									y1={357}
 									x2={736}
-									y2={352}
+									y2={357}
 									stroke={C.border}
 									strokeWidth={1}
 								/>
@@ -2333,7 +2879,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									{ set: "0x0B", v: "1", tag: "0x0001C", data: "Block[0x0001C2C0]" },
 									{ set: "0x0F", v: "0", tag: "-------", data: "(Empty Line)" },
 								].map((cRow, cIdx) => {
-									const cy = 357 + cIdx * 23;
+									const cy = 362 + cIdx * 22;
 									const isHitRow = cRow.isTarget && ch5CacheHitPhase;
 									const isMissRow = cRow.isTarget && ch5CacheMissPhase;
 									const rowBg = isHitRow
@@ -2351,16 +2897,16 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									return (
 										<g key={cRow.set}>
 											<rect
-												x={428}
+												x={430}
 												y={cy}
-												width={308}
-												height={21}
+												width={306}
+												height={20}
 												rx={4}
 												fill={rowBg}
 											/>
 											<text
-												x={434}
-												y={cy + 14}
+												x={436}
+												y={cy + 13.5}
 												fill={rowColor}
 												fontSize={10}
 												fontWeight={cRow.isTarget && chIdx === 4 ? 800 : 600}
@@ -2369,8 +2915,8 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												{cRow.set}
 											</text>
 											<text
-												x={482}
-												y={cy + 14}
+												x={484}
+												y={cy + 13.5}
 												textAnchor="middle"
 												fill={cRow.v === "1" ? C.emerald : C.textMuted}
 												fontSize={10}
@@ -2380,8 +2926,8 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												{cRow.v}
 											</text>
 											<text
-												x={512}
-												y={cy + 14}
+												x={514}
+												y={cy + 13.5}
 												fill={rowColor}
 												fontSize={10}
 												fontWeight={cRow.isTarget && chIdx === 4 ? 800 : 600}
@@ -2391,7 +2937,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											</text>
 											<text
 												x={612}
-												y={cy + 14}
+												y={cy + 13.5}
 												fill={rowColor}
 												fontSize={9.5}
 												fontWeight={cRow.isTarget && chIdx === 4 ? 700 : 500}
@@ -2405,9 +2951,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 
 								{/* Tag Comparator Box */}
 								<rect
-									x={430}
+									x={432}
 									y={456}
-									width={304}
+									width={302}
 									height={28}
 									rx={7}
 									fill={
@@ -2427,7 +2973,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									strokeWidth={1.3}
 								/>
 								<text
-									x={582}
+									x={583}
 									y={474}
 									textAnchor="middle"
 									fill={
@@ -2448,6 +2994,19 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											: "物理地址 PA 送入 Cache：先按 Index 选组，再比 Tag"}
 								</text>
 							</g>
+
+							{/* ==================== PULSING DASHED FOCUS HALOS (BEAT 1 & 2) ==================== */}
+							{beatPhase !== "confirm"
+								? activeStep.focusModules.map((modId) => (
+										<FocusHalo
+											key={modId}
+											moduleId={modId}
+											color={ch.accent}
+											frame={frame}
+											phase={beatPhase}
+										/>
+									))
+								: null}
 
 							{/* ==================== ANIMATED GLOWING PACKETS ==================== */}
 							{/* Ch 01 Packets */}
@@ -2476,6 +3035,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								progress={ch2TlbToPa}
 								color={C.emerald}
 								label="0x0000A"
+								labelPlacement="right"
 							/>
 							<GlowingPacket
 								points={WIRES.offsetBypass}
@@ -2487,7 +3047,6 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								points={WIRES.paToMem}
 								progress={ch2PaToMem}
 								color={C.emerald}
-								label="1次访存"
 							/>
 
 							{/* Ch 03 Packets (Path B: TLB Miss -> PT Hit -> Refill) */}
@@ -2508,6 +3067,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								progress={ch3PtRefill}
 								color={C.indigo}
 								label="回填TLB"
+								labelPlacement="bottom"
 							/>
 							<GlowingPacket
 								points={WIRES.ptToPa}
@@ -2525,7 +3085,6 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								points={WIRES.paToMem}
 								progress={ch3PaToMem}
 								color={C.amber}
-								label="第2次访存"
 							/>
 
 							{/* Ch 04 Packets (Path C: Page Fault -> Disk -> Update -> Restart) */}
@@ -2552,24 +3111,32 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								progress={ch4DiskToPt}
 								color={C.emerald}
 								label="换入0x2E"
+								labelPlacement="bottom"
 							/>
 							<GlowingPacket
 								points={WIRES.ptRefillTlb}
 								progress={ch4PtRefill}
 								color={C.indigo}
 								label="更新TLB"
+								labelPlacement="bottom"
 							/>
 							<GlowingPacket
 								points={WIRES.tlbToPa}
 								progress={ch4RestartToPa}
 								color={C.emerald}
 								label="重执命中"
+								labelPlacement="right"
 							/>
 							<GlowingPacket
 								points={WIRES.offsetBypass}
 								progress={ch4OffsetPkt}
 								color={C.sky}
 								label="0x3F0"
+							/>
+							<GlowingPacket
+								points={WIRES.paToMem}
+								progress={ch4PaToMem}
+								color={C.rose}
 							/>
 
 							{/* Ch 05 Packets (Cache Lookup & Miss Fill) */}
@@ -2591,6 +3158,8 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 
 				{/* --------------------------------------------------------------
 				    RIGHT PANE: LIVE STATE CARDS + 408 COMBINATION TABLE
+				    BUG #3 FIX: Compact Cards 1 & 2 so Card 3 has ample height
+				    for all 5 rows + >=12px clean bottom padding with ZERO clipping!
 				    -------------------------------------------------------------- */}
 				<div
 					style={{
@@ -2598,19 +3167,19 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						minWidth: 0,
 						display: "flex",
 						flexDirection: "column",
-						gap: 10,
+						gap: 8,
 					}}
 				>
-					{/* CARD 1: LIVE BIT BREAKDOWN */}
+					{/* CARD 1: LIVE BIT BREAKDOWN (~86px) */}
 					<div
 						style={{
 							backgroundColor: C.card,
 							border: `1px solid ${C.border}`,
-							borderRadius: 12,
-							padding: "10px 12px",
+							borderRadius: 11,
+							padding: "7px 11px",
 							display: "flex",
 							flexDirection: "column",
-							gap: 7,
+							gap: 5,
 							flexShrink: 0,
 						}}
 					>
@@ -2623,7 +3192,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						>
 							<span
 								style={{
-									fontSize: 12.5,
+									fontSize: 12,
 									fontWeight: 800,
 									color: C.textPrimary,
 								}}
@@ -2633,7 +3202,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							<span
 								style={{
 									fontFamily: FONT_MONO,
-									fontSize: 11.5,
+									fontSize: 11,
 									fontWeight: 700,
 									color: C.indigoDark,
 									backgroundColor: C.indigoBg,
@@ -2646,23 +3215,23 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						</div>
 
 						{/* Visual proportional bit bar */}
-						<div style={{ display: "flex", gap: 4, height: 34 }}>
+						<div style={{ display: "flex", gap: 4, height: 30 }}>
 							<div
 								style={{
 									flex: 20,
 									backgroundColor: C.indigoBg,
 									border: `1.5px solid ${C.indigo}`,
-									borderRadius: 7,
+									borderRadius: 6,
 									display: "flex",
 									flexDirection: "column",
 									alignItems: "center",
 									justifyContent: "center",
-									lineHeight: 1.15,
+									lineHeight: 1.12,
 								}}
 							>
 								<span
 									style={{
-										fontSize: 9.5,
+										fontSize: 9,
 										fontWeight: 700,
 										color: C.indigo,
 									}}
@@ -2672,7 +3241,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								<span
 									style={{
 										fontFamily: FONT_MONO,
-										fontSize: 11.5,
+										fontSize: 11,
 										fontWeight: 800,
 										color: C.indigoDark,
 									}}
@@ -2688,23 +3257,23 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											flex: 6,
 											backgroundColor: C.skyBg,
 											border: `1.5px solid ${C.sky}`,
-											borderRadius: 7,
+											borderRadius: 6,
 											display: "flex",
 											flexDirection: "column",
 											alignItems: "center",
 											justifyContent: "center",
-											lineHeight: 1.15,
+											lineHeight: 1.12,
 										}}
 									>
 										<span
-											style={{ fontSize: 9, fontWeight: 700, color: C.sky }}
+											style={{ fontSize: 8.5, fontWeight: 700, color: C.sky }}
 										>
 											Idx(6b)
 										</span>
 										<span
 											style={{
 												fontFamily: FONT_MONO,
-												fontSize: 11,
+												fontSize: 10.5,
 												fontWeight: 800,
 												color: C.sky,
 											}}
@@ -2717,17 +3286,17 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 											flex: 6,
 											backgroundColor: C.emeraldBg,
 											border: `1.5px solid ${C.emerald}`,
-											borderRadius: 7,
+											borderRadius: 6,
 											display: "flex",
 											flexDirection: "column",
 											alignItems: "center",
 											justifyContent: "center",
-											lineHeight: 1.15,
+											lineHeight: 1.12,
 										}}
 									>
 										<span
 											style={{
-												fontSize: 9,
+												fontSize: 8.5,
 												fontWeight: 700,
 												color: C.emerald,
 											}}
@@ -2737,7 +3306,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 										<span
 											style={{
 												fontFamily: FONT_MONO,
-												fontSize: 11,
+												fontSize: 10.5,
 												fontWeight: 800,
 												color: C.emerald,
 											}}
@@ -2752,23 +3321,23 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 										flex: 12,
 										backgroundColor: C.skyBg,
 										border: `1.5px solid ${C.sky}`,
-										borderRadius: 7,
+										borderRadius: 6,
 										display: "flex",
 										flexDirection: "column",
 										alignItems: "center",
 										justifyContent: "center",
-										lineHeight: 1.15,
+										lineHeight: 1.12,
 									}}
 								>
 									<span
-										style={{ fontSize: 9.5, fontWeight: 700, color: C.sky }}
+										style={{ fontSize: 9, fontWeight: 700, color: C.sky }}
 									>
 										Offset (12b)
 									</span>
 									<span
 										style={{
 											fontFamily: FONT_MONO,
-											fontSize: 11.5,
+											fontSize: 11,
 											fontWeight: 800,
 											color: C.sky,
 										}}
@@ -2785,7 +3354,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "space-between",
-								fontSize: 11,
+								fontSize: 10.5,
 								color: C.textSecondary,
 								fontFamily: FONT_MONO,
 							}}
@@ -2804,16 +3373,16 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						</div>
 					</div>
 
-					{/* CARD 2: MEMORY ACCESS & LATENCY TRACKER */}
+					{/* CARD 2: MEMORY ACCESS & LATENCY TRACKER (~128px) */}
 					<div
 						style={{
 							backgroundColor: C.card,
 							border: `1px solid ${C.border}`,
-							borderRadius: 12,
-							padding: "10px 12px",
+							borderRadius: 11,
+							padding: "7px 11px",
 							display: "flex",
 							flexDirection: "column",
-							gap: 8,
+							gap: 5,
 							flexShrink: 0,
 						}}
 					>
@@ -2826,7 +3395,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						>
 							<span
 								style={{
-									fontSize: 12.5,
+									fontSize: 12,
 									fontWeight: 800,
 									color: C.textPrimary,
 								}}
@@ -2848,22 +3417,23 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						<div style={{ display: "flex", gap: 6 }}>
 							<div
 								style={{
-									flex: 1.2,
+									flex: 1.25,
 									backgroundColor: C.bg,
 									border: `1px solid ${C.border}`,
-									borderRadius: 8,
-									padding: "5px 8px",
+									borderRadius: 7,
+									padding: "4px 7px",
 								}}
 							>
-								<div style={{ fontSize: 10, color: C.textMuted }}>
+								<div style={{ fontSize: 9.5, color: C.textMuted }}>
 									主存访问次数
 								</div>
 								<div
 									style={{
-										fontSize: 13.5,
+										fontSize: 12.5,
 										fontWeight: 800,
 										color: tracker.memColor,
 										fontFamily: FONT_MONO,
+										lineHeight: 1.2,
 									}}
 								>
 									{tracker.memCount}
@@ -2874,19 +3444,20 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									flex: 1,
 									backgroundColor: C.bg,
 									border: `1px solid ${C.border}`,
-									borderRadius: 8,
-									padding: "5px 8px",
+									borderRadius: 7,
+									padding: "4px 7px",
 								}}
 							>
-								<div style={{ fontSize: 10, color: C.textMuted }}>
+								<div style={{ fontSize: 9.5, color: C.textMuted }}>
 									典型耗时
 								</div>
 								<div
 									style={{
-										fontSize: 13.5,
+										fontSize: 12.5,
 										fontWeight: 800,
 										color: C.textPrimary,
 										fontFamily: FONT_MONO,
+										lineHeight: 1.2,
 									}}
 								>
 									{tracker.latency}
@@ -2897,19 +3468,20 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									flex: 1,
 									backgroundColor: C.bg,
 									border: `1px solid ${C.border}`,
-									borderRadius: 8,
-									padding: "5px 8px",
+									borderRadius: 7,
+									padding: "4px 7px",
 								}}
 							>
-								<div style={{ fontSize: 10, color: C.textMuted }}>
+								<div style={{ fontSize: 9.5, color: C.textMuted }}>
 									页框号 PPN
 								</div>
 								<div
 									style={{
-										fontSize: 13.5,
+										fontSize: 12.5,
 										fontWeight: 800,
 										color: paResolved ? C.emerald : C.textMuted,
 										fontFamily: FONT_MONO,
+										lineHeight: 1.2,
 									}}
 								>
 									{paResolved ? activeExample.ppn : "--"}
@@ -2918,27 +3490,28 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						</div>
 
 						{/* 3 Micro-steps checklist */}
-						<div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+						<div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
 							{tracker.steps.map((st, sIdx) => (
 								<div
 									key={st.text}
 									style={{
 										display: "flex",
 										alignItems: "center",
-										gap: 7,
-										fontSize: 11.5,
+										gap: 6,
+										fontSize: 11,
+										lineHeight: 1.25,
 										fontWeight: st.done ? 700 : 500,
 										color: st.done ? C.textPrimary : C.textMuted,
 									}}
 								>
 									<span
 										style={{
-											width: 15,
-											height: 15,
+											width: 14,
+											height: 14,
 											borderRadius: 999,
 											backgroundColor: st.done ? ch.accent : C.cardAlt,
 											color: st.done ? "#FFFFFF" : C.textMuted,
-											fontSize: 9.5,
+											fontSize: 9,
 											fontWeight: 800,
 											display: "flex",
 											alignItems: "center",
@@ -2954,18 +3527,19 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						</div>
 					</div>
 
-					{/* CARD 3: 408 CLASSIC TLB / PAGE / CACHE COMBINATION TABLE */}
+					{/* CARD 3: 408 CLASSIC TLB / PAGE / CACHE COMBINATION TABLE (~296px) */}
 					<div
 						style={{
 							flex: 1,
 							minHeight: 0,
 							backgroundColor: C.card,
-							border: `1px solid ${C.border}`,
-							borderRadius: 12,
-							padding: "10px 12px",
+							border: `1.5px solid ${ch5ComboFocus ? C.rose : C.border}`,
+							borderRadius: 11,
+							padding: "8px 11px 12px 11px",
 							display: "flex",
 							flexDirection: "column",
-							gap: 6,
+							gap: 5,
+							boxSizing: "border-box",
 						}}
 					>
 						<div
@@ -2973,11 +3547,12 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "space-between",
+								flexShrink: 0,
 							}}
 						>
 							<span
 								style={{
-									fontSize: 12.5,
+									fontSize: 12,
 									fontWeight: 800,
 									color: C.textPrimary,
 								}}
@@ -2986,7 +3561,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							</span>
 							<span
 								style={{
-									fontSize: 10.5,
+									fontSize: 10,
 									fontWeight: 700,
 									color: C.rose,
 									backgroundColor: C.roseBg,
@@ -3001,14 +3576,15 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 						<div
 							style={{
 								display: "grid",
-								gridTemplateColumns: "46px 46px 46px 52px 1fr",
+								gridTemplateColumns: "42px 42px 42px 48px 1fr",
 								alignItems: "center",
 								gap: 4,
-								padding: "3px 6px",
-								fontSize: 10,
+								padding: "2px 6px 4px 6px",
+								fontSize: 9.5,
 								fontWeight: 700,
 								color: C.textMuted,
 								borderBottom: `1px solid ${C.border}`,
+								flexShrink: 0,
 							}}
 						>
 							<span style={{ textAlign: "center" }}>TLB</span>
@@ -3022,8 +3598,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							style={{
 								display: "flex",
 								flexDirection: "column",
-								gap: 4,
+								gap: 5,
 								flex: 1,
+								minHeight: 0,
 								justifyContent: "space-between",
 							}}
 						>
@@ -3033,7 +3610,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 									? row.possible
 										? C.emerald
 										: C.rose
-									: "transparent";
+									: C.border;
 								const bgColor = isHighlighted
 									? row.possible
 										? C.emeraldBg
@@ -3045,13 +3622,14 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 										key={row.id}
 										style={{
 											display: "grid",
-											gridTemplateColumns: "46px 46px 46px 52px 1fr",
+											gridTemplateColumns: "42px 42px 42px 48px 1fr",
 											alignItems: "center",
 											gap: 4,
-											padding: "4px 6px",
+											padding: "5px 6px",
 											borderRadius: 7,
 											backgroundColor: bgColor,
 											border: `1.5px solid ${borderColor}`,
+											flexShrink: 0,
 										}}
 									>
 										<div style={{ textAlign: "center" }}>
@@ -3066,9 +3644,10 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 										<div
 											style={{
 												textAlign: "center",
-												fontSize: 10.5,
+												fontSize: 10,
 												fontWeight: 800,
 												color: row.possible ? C.emerald : C.rose,
+												whiteSpace: "nowrap",
 											}}
 										>
 											{row.possible ? "✓ 可能" : "✗ 不能"}
@@ -3079,6 +3658,9 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 												fontWeight: isHighlighted ? 700 : 500,
 												color: isHighlighted ? C.textPrimary : C.textSecondary,
 												lineHeight: 1.2,
+												whiteSpace: "nowrap",
+												overflow: "hidden",
+												textOverflow: "ellipsis",
 											}}
 										>
 											{row.reason}
@@ -3092,18 +3674,18 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 			</div>
 
 			{/* ==================================================================
-			    BAND 4: BOTTOM 408 MNEMONIC FOOTER
+			    BAND 4: BOTTOM 408 MNEMONIC FOOTER (30px)
 			    ================================================================== */}
 			<div
 				style={{
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "space-between",
-					padding: "6px 14px",
+					padding: "4px 14px",
 					borderRadius: 8,
 					backgroundColor: C.card,
 					border: `1px solid ${C.border}`,
-					height: 32,
+					height: 30,
 					flexShrink: 0,
 					boxSizing: "border-box",
 				}}
@@ -3115,7 +3697,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 							borderRadius: 5,
 							backgroundColor: C.indigoBg,
 							color: C.indigoDark,
-							fontSize: 10.5,
+							fontSize: 10,
 							fontWeight: 800,
 							flexShrink: 0,
 						}}
@@ -3124,7 +3706,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 					</span>
 					<span
 						style={{
-							fontSize: 12,
+							fontSize: 11.5,
 							fontWeight: 600,
 							color: C.textPrimary,
 						}}
@@ -3134,7 +3716,7 @@ export const OsVirtualMemoryTlbLesson: React.FC<
 				</div>
 				<div
 					style={{
-						fontSize: 11.5,
+						fontSize: 11,
 						fontWeight: 700,
 						color: C.textMuted,
 						fontFamily: FONT_MONO,
