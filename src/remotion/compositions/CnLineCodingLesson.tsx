@@ -11,7 +11,7 @@ import {
 export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1280;
 export const VIDEO_HEIGHT = 720;
-export const DURATION_IN_FRAMES = 1800;
+export const DURATION_IN_FRAMES = 2550;
 
 export interface CnLineCodingLessonProps extends Record<string, unknown> {
 	lessonTitle?: string;
@@ -68,7 +68,7 @@ const easeOutCubic = Easing.out(Easing.cubic);
 const easeInOutCubic = Easing.inOut(Easing.cubic);
 
 // ============================================================================
-// 5 CHAPTERS — 1800 FRAMES TOTAL (60.0s @ 30fps)
+// 7 CHAPTERS — 2550 FRAMES TOTAL (85.0s @ 30fps)
 // ============================================================================
 export const CHAPTERS: ChapterMeta[] = [
 	{
@@ -76,7 +76,7 @@ export const CHAPTERS: ChapterMeta[] = [
 		num: "01",
 		label: "01 物理层基带编码总览",
 		frame: 0,
-		duration: 270,
+		duration: 240,
 		description:
 			"将数字比特流 1011001 映射为基带电信号：解决连续 0/1 导致的时钟失步，理解波特率与比特率的关系",
 		accent: C.indigo,
@@ -86,27 +86,55 @@ export const CHAPTERS: ChapterMeta[] = [
 			"基带传输直接发送数字脉冲信号；编码核心矛盾 = 自同步能力（时钟提取） vs 频带利用率（波特率开销）",
 	},
 	{
-		id: "nrz-rz-nrzi",
+		id: "nrz",
 		num: "02",
-		label: "02 NRZ / RZ / NRZI 波形逐位绘制",
-		frame: 270,
-		duration: 390,
+		label: "02 NRZ 不归零码",
+		frame: 240,
+		duration: 330,
 		description:
-			"对比三种基础不归零/归零编码：NRZ 简单但无自同步；RZ 每位归零自带时钟但效率减半；NRZI 遇 1 翻转但连 0 仍失步",
+			"高电平代表 1、低电平代表 0，整个码元周期保持不变：频带利用率最高，但遇到连续 1 或连续 0 失去时钟同步",
+		accent: C.indigo,
+		accentBg: C.indigoBg,
+		formula: "NRZ: +V=1, -V=0  ·  波特率 R_B = R_b（无自同步）",
+		mnemonic:
+			"NRZ 最简单且不耗额外带宽（R_B = R_b），但连 1 / 连 0 无跳变，必须配独立时钟线",
+	},
+	{
+		id: "rz",
+		num: "03",
+		label: "03 RZ 归零码",
+		frame: 570,
+		duration: 330,
+		description:
+			"前半周期用 +V/-V 表示 1/0，后半周期强制归回 0V：每位自带一次归零跳变可提取时钟，但波特率翻倍",
 		accent: C.amber,
 		accentBg: C.amberBg,
-		formula: "NRZ/NRZI: R_B = R_b  ·  RZ: R_B = 2 × R_b",
+		formula: "RZ: 前半 ±V，后半归 0V  ·  波特率 R_B = 2 × R_b",
 		mnemonic:
-			"NRZ 高1低0无时钟；RZ 每位归零耗带宽；NRZI 遇1翻转遇0不变（抗连1，但怕连0）",
+			"RZ 每位强制归零天然自带时钟同步，但一半码元时间用于归零，频带利用率减半",
+	},
+	{
+		id: "nrzi",
+		num: "04",
+		label: "04 NRZI 反向不归零码",
+		frame: 900,
+		duration: 420,
+		description:
+			"用位起始边界的「电平翻转」表示 1、电平不变表示 0：连 1 不断跳变可同步，但遇到连 0 依然无跳变失步",
+		accent: C.sky,
+		accentBg: C.skyBg,
+		formula: "NRZI: 遇 1 翻转、遇 0 不变  ·  波特率 R_B = R_b",
+		mnemonic:
+			"NRZI 抗连 1 但怕连 0（USB 通过连续 6 个 0 插入位填充解决），且与 NRZ 同享 R_B = R_b",
 	},
 	{
 		id: "manchester",
-		num: "03",
-		label: "03 曼彻斯特编码（Manchester）",
-		frame: 660,
-		duration: 420,
+		num: "05",
+		label: "05 曼彻斯特编码",
+		frame: 1320,
+		duration: 450,
 		description:
-			"每位正中间必跳变（同时承担时钟同步与数据表示）：高→低为 1，低→高为 0（408 题干若反定义则以题干为准）",
+			"每位正中间必跳变（同时承担时钟同步与数据表示）：高→低跳变得出 1，低→高跳变得出 0（以题干约定为准）",
 		accent: C.emerald,
 		accentBg: C.emeraldBg,
 		formula: "位中必跳变（↓=1, ↑=0） ·  波特率 = 2 × 比特率",
@@ -115,12 +143,12 @@ export const CHAPTERS: ChapterMeta[] = [
 	},
 	{
 		id: "diff-manchester",
-		num: "04",
-		label: "04 差分曼彻斯特编码（Differential Manchester）",
-		frame: 1080,
-		duration: 390,
+		num: "06",
+		label: "06 差分曼彻斯特编码",
+		frame: 1770,
+		duration: 450,
 		description:
-			"分工明确：位中间必跳变（仅提供时钟），位起始边界决定数据（遇 0 跳变、遇 1 不跳变），抗干扰更强",
+			"分工明确：位中间必跳变（仅提供时钟），位起始边界决定数据（有跳变 ⇒ 0、无跳变 ⇒ 1），抗干扰更强",
 		accent: C.rose,
 		accentBg: C.roseBg,
 		formula: "位中必跳（时钟） + 位界 0跳1不变（数据） ·  R_B = 2R_b",
@@ -129,14 +157,14 @@ export const CHAPTERS: ChapterMeta[] = [
 	},
 	{
 		id: "comparison-exam",
-		num: "05",
-		label: "05 五种编码对比与 408 真题反推口诀",
-		frame: 1470,
+		num: "07",
+		label: "07 五种编码对比与真题反推",
+		frame: 2220,
 		duration: 330,
 		description:
 			"一表对比五种基带编码规则、自同步、波特率与典型应用，掌握 408 考场“看波形反推比特流”三步法",
-		accent: C.sky,
-		accentBg: C.skyBg,
+		accent: C.indigo,
+		accentBg: C.indigoBg,
 		formula: "最长平段 = 1 位宽 T  ·  曼/差曼/RZ 均满足 R_B = 2R_b",
 		mnemonic:
 			"真题反推三步：① 找最长平段定码元宽 T；② 查中心跳变与边界跳变；③ 确认题目 0/1 约定防反定义陷阱",
@@ -292,6 +320,229 @@ const Badge: React.FC<{
 		{text}
 	</span>
 );
+
+interface PausedStop {
+	/** Bit-unit coordinate along [startPos, endPos], e.g. 0.5 for mid-bit 0 or 2 for boundary 2 */
+	pos: number;
+	bitIdx: number;
+	pauseFrames: number;
+}
+
+/**
+ * Piecewise playhead that sweeps smoothly across [startPos, endPos] and pauses
+ * cleanly right on each transition edge where the transition encodes a bit.
+ */
+function computePausedPlayhead(
+	localFrame: number,
+	startFrame: number,
+	moveFramesTotal: number,
+	startPos: number,
+	endPos: number,
+	stops: ReadonlyArray<PausedStop>,
+): {
+	pos: number;
+	pausedStop: PausedStop | null;
+	pauseProgress: number;
+} {
+	if (localFrame <= startFrame) {
+		return { pos: startPos, pausedStop: null, pauseProgress: 0 };
+	}
+	const span = Math.max(0.001, endPos - startPos);
+	let t = localFrame - startFrame;
+	let curPos = startPos;
+
+	for (const stop of stops) {
+		const segDist = Math.max(0, stop.pos - curPos);
+		const segFrames = (segDist / span) * moveFramesTotal;
+		if (t < segFrames) {
+			const frac = segFrames > 0 ? t / segFrames : 1;
+			return {
+				pos: curPos + segDist * frac,
+				pausedStop: null,
+				pauseProgress: 0,
+			};
+		}
+		t -= segFrames;
+		if (t < stop.pauseFrames) {
+			return {
+				pos: stop.pos,
+				pausedStop: stop,
+				pauseProgress: clamp01(t / stop.pauseFrames),
+			};
+		}
+		t -= stop.pauseFrames;
+		curPos = stop.pos;
+	}
+
+	const tailDist = Math.max(0, endPos - curPos);
+	const tailFrames = (tailDist / span) * moveFramesTotal;
+	if (t < tailFrames && tailFrames > 0) {
+		return {
+			pos: curPos + tailDist * (t / tailFrames),
+			pausedStop: null,
+			pauseProgress: 0,
+		};
+	}
+	return { pos: endPos, pausedStop: null, pauseProgress: 0 };
+}
+
+/**
+ * Animated SVG callout shown while the playhead pauses on a bit-encoding transition:
+ * - Expanding double sonar rings on the transition edge
+ * - Animated guide beam up to the decoded bit box
+ * - Pop-in callout badge explaining how the transition yields bit 0 or 1
+ */
+const TransitionBitCallout: React.FC<{
+	stopX: number;
+	yMid: number;
+	bitCenterX: number;
+	bitHeaderBottomY: number;
+	bitValue: 0 | 1;
+	reasonText: string;
+	accent: string;
+	accentBg: string;
+	pauseProgress: number;
+}> = ({
+	stopX,
+	yMid,
+	bitCenterX,
+	bitHeaderBottomY,
+	bitValue,
+	reasonText,
+	accent,
+	accentBg,
+	pauseProgress,
+}) => {
+	const popIn = interpolate(pauseProgress, [0, 0.22], [0, 1], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+		easing: easeOutCubic,
+	});
+	const fadeOut = interpolate(pauseProgress, [0.84, 1], [1, 0], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+	});
+	const opacity = popIn * fadeOut;
+
+	const ring1R = interpolate(pauseProgress, [0, 0.78], [7, 29], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+		easing: easeOutCubic,
+	});
+	const ring1Op =
+		interpolate(pauseProgress, [0, 0.78], [0.9, 0], {
+			extrapolateLeft: "clamp",
+			extrapolateRight: "clamp",
+		}) * fadeOut;
+
+	const ring2P = clamp01((pauseProgress - 0.2) / 0.75);
+	const ring2R = interpolate(ring2P, [0, 1], [6, 25], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+		easing: easeOutCubic,
+	});
+	const ring2Op =
+		(pauseProgress > 0.2 ? interpolate(ring2P, [0, 1], [0.75, 0]) : 0) * fadeOut;
+
+	const cardW = 208;
+	const cardH = 34;
+	const cardX = Math.max(158, Math.min(1176 - cardW, stopX - cardW / 2));
+	const cardY = Math.max(54, yMid - 74 - (1 - popIn) * 8);
+	const arrowTipX = Math.max(cardX + 18, Math.min(cardX + cardW - 18, stopX));
+
+	return (
+		<g opacity={opacity}>
+			{/* Animated dashed connector from transition edge up to the decoded bit box */}
+			<line
+				x1={stopX}
+				y1={yMid - 10}
+				x2={bitCenterX}
+				y2={bitHeaderBottomY + 2}
+				stroke={accent}
+				strokeWidth={2}
+				strokeDasharray="4 3"
+				opacity={0.75}
+			/>
+			<circle cx={bitCenterX} cy={bitHeaderBottomY + 2} r={3.5} fill={accent} />
+
+			{/* Sonar pulse rings right on the transition point */}
+			<circle
+				cx={stopX}
+				cy={yMid}
+				r={ring1R}
+				fill="none"
+				stroke={accent}
+				strokeWidth={2.5}
+				opacity={ring1Op}
+			/>
+			<circle
+				cx={stopX}
+				cy={yMid}
+				r={ring2R}
+				fill="none"
+				stroke={accent}
+				strokeWidth={2}
+				opacity={ring2Op}
+			/>
+			<circle
+				cx={stopX}
+				cy={yMid}
+				r={6.5}
+				fill="#FFFFFF"
+				stroke={accent}
+				strokeWidth={3}
+			/>
+
+			{/* Floating animated explanation pill */}
+			<g>
+				<rect
+					x={cardX}
+					y={cardY}
+					width={cardW}
+					height={cardH}
+					rx={9}
+					fill="#FFFFFF"
+					stroke={accent}
+					strokeWidth={2}
+				/>
+				<polygon
+					points={`${arrowTipX - 6},${cardY + cardH} ${arrowTipX + 6},${cardY + cardH} ${arrowTipX},${cardY + cardH + 7}`}
+					fill={accent}
+				/>
+				<rect
+					x={cardX + 5}
+					y={cardY + 5}
+					width={122}
+					height={24}
+					rx={6}
+					fill={accentBg}
+				/>
+				<text
+					x={cardX + 66}
+					y={cardY + 21}
+					textAnchor="middle"
+					fill={accent}
+					fontSize={11.5}
+					fontWeight={800}
+					fontFamily={FONT_SANS}
+				>
+					{reasonText}
+				</text>
+				<text
+					x={cardX + 166}
+					y={cardY + 22}
+					textAnchor="middle"
+					fill={accent}
+					fontSize={13}
+					fontWeight={900}
+					fontFamily={FONT_MONO}
+				>
+					⇒ 得出 {bitValue}
+				</text>
+			</g>
+		</g>
+	);
+};
 
 // ============================================================================
 // CHAPTER 01: 物理层基带编码总览 (0..270)
@@ -1033,17 +1284,14 @@ const Chapter01Overview: React.FC<{ localFrame: number }> = ({ localFrame }) => 
 };
 
 // ============================================================================
-// CHAPTER 02: NRZ / RZ / NRZI 波形逐位绘制 (270..660, duration 390)
+// CHAPTER 02: NRZ 不归零码 (240..570, duration 330)
 // ============================================================================
-const Chapter02NrzRzNrzi: React.FC<{ localFrame: number }> = ({
-	localFrame,
-}) => {
-	const x0 = 195;
-	const bitW = 132;
-	const totalW = bitW * BITS.length; // 924 -> x goes 195..1119 inside 1200
+const Chapter02Nrz: React.FC<{ localFrame: number }> = ({ localFrame }) => {
+	const x0 = 150;
+	const bitW = 142;
+	const totalW = bitW * BITS.length; // 994 -> 150..1144
 
-	// Sweep playhead smoothly across 7 bits from frame 28 to 308 (40 frames/bit)
-	const progress = interpolate(localFrame, [28, 308], [0, 1], {
+	const progress = interpolate(localFrame, [24, 240], [0, 1], {
 		extrapolateLeft: "clamp",
 		extrapolateRight: "clamp",
 	});
@@ -1051,51 +1299,10 @@ const Chapter02NrzRzNrzi: React.FC<{ localFrame: number }> = ({
 	const activeBitIdx =
 		progress > 0 && progress < 1 ? Math.min(6, Math.floor(progress * 7)) : -1;
 
-	// Track Y coordinates inside viewBox 0 0 1200 326
-	const tracks = [
-		{
-			id: "nrz",
-			title: "NRZ",
-			sub: "不归零码",
-			color: C.indigo,
-			bg: C.indigoBg,
-			yHigh: 72,
-			yMid: 96,
-			yLow: 120,
-			path: buildWaveformPath(NRZ_HALF, x0, bitW, 72, 96, 120),
-		},
-		{
-			id: "rz",
-			title: "RZ",
-			sub: "归零码",
-			color: C.amber,
-			bg: C.amberBg,
-			yHigh: 162,
-			yMid: 186,
-			yLow: 210,
-			path: buildWaveformPath(RZ_HALF, x0, bitW, 162, 186, 210),
-		},
-		{
-			id: "nrzi",
-			title: "NRZI",
-			sub: "反向不归零",
-			color: C.sky,
-			bg: C.skyBg,
-			yHigh: 252,
-			yMid: 276,
-			yLow: 300,
-			path: buildWaveformPath(
-				NRZI_DATA.map((d) => d.half),
-				x0,
-				bitW,
-				252,
-				276,
-				300,
-				NRZI_INIT,
-				26,
-			),
-		},
-	];
+	const yHigh = 88;
+	const yMid = 132;
+	const yLow = 176;
+	const wfPath = buildWaveformPath(NRZ_HALF, x0, bitW, yHigh, yMid, yLow);
 
 	return (
 		<div
@@ -1108,7 +1315,48 @@ const Chapter02NrzRzNrzi: React.FC<{ localFrame: number }> = ({
 				boxSizing: "border-box",
 			}}
 		>
-			{/* Main Waveform Card */}
+			{/* Top Rule Strip */}
+			<div style={{ display: "flex", gap: 12, height: 58, flexShrink: 0 }}>
+				<div
+					style={{
+						flex: "1.2 1 0",
+						background: C.indigoBg,
+						border: `1.5px solid ${C.indigo}`,
+						borderRadius: 11,
+						padding: "0 16px",
+						display: "flex",
+						alignItems: "center",
+						gap: 10,
+					}}
+				>
+					<Badge text="NRZ 规则" color="#FFFFFF" bg={C.indigo} />
+					<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+						<span style={{ color: C.indigo }}>高电平 (+V) = 1</span>
+						&nbsp;｜&nbsp;
+						<span style={{ color: C.textSecondary }}>低电平 (-V) = 0</span>
+						（全周期保持不归零）
+					</span>
+				</div>
+				<div
+					style={{
+						flex: "1 1 0",
+						background: C.roseBg,
+						border: `1.5px solid ${C.rose}`,
+						borderRadius: 11,
+						padding: "0 14px",
+						display: "flex",
+						alignItems: "center",
+						gap: 8,
+					}}
+				>
+					<Badge text="核心缺陷" color="#FFFFFF" bg={C.rose} />
+					<span style={{ fontSize: 12.2, fontWeight: 700, color: C.textPrimary }}>
+						连续 1 或连续 0 电平拉平无跳变，<strong>无自同步能力</strong>！
+					</span>
+				</div>
+			</div>
+
+			{/* Middle Waveform Stage */}
 			<div
 				style={{
 					flex: 1,
@@ -1117,435 +1365,710 @@ const Chapter02NrzRzNrzi: React.FC<{ localFrame: number }> = ({
 					borderRadius: 14,
 					padding: "10px 14px",
 					minHeight: 0,
-					display: "flex",
-					flexDirection: "column",
 				}}
 			>
-				<svg
-					viewBox="0 0 1200 326"
-					style={{ width: "100%", height: "100%", display: "block" }}
-				>
+				<svg viewBox="0 0 1200 256" style={{ width: "100%", height: "100%", display: "block" }}>
 					<defs>
-						<clipPath id="ch2-reveal-clip">
-							<rect x={0} y={0} width={playheadX} height={326} />
+						<clipPath id="ch2-nrz-clip">
+							<rect x={0} y={0} width={playheadX + 2} height={256} />
 						</clipPath>
 					</defs>
+					<rect x={16} y={54} width={1168} height={190} rx={12} fill={C.bg} stroke={C.border} strokeWidth={1.3} />
+					<rect x={16} y={54} width={6} height={190} rx={3} fill={C.indigo} />
 
-					{/* Bit Header Row */}
-					<text
-						x={22}
-						y={34}
-						fill={C.textMuted}
-						fontSize={12.5}
-						fontWeight={800}
-						fontFamily={FONT_SANS}
-					>
-						输入比特流
+					<text x={36} y={114} fill={C.indigo} fontSize={17} fontWeight={900} fontFamily={FONT_SANS}>
+						NRZ
 					</text>
+					<text x={36} y={136} fill={C.textSecondary} fontSize={12.5} fontWeight={700} fontFamily={FONT_SANS}>
+						不归零码
+					</text>
+					<text x={36} y={160} fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						R_B = R_b
+					</text>
+
+					<text x={136} y={yHigh + 5} textAnchor="end" fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						+V (1)
+					</text>
+					<text x={136} y={yLow + 5} textAnchor="end" fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						-V (0)
+					</text>
+					<line x1={x0} y1={yMid} x2={x0 + totalW} y2={yMid} stroke={C.border} strokeDasharray="4 4" strokeWidth={1.2} />
+
 					{BITS.map((b, idx) => {
 						const bx = x0 + idx * bitW;
+						const mx = bx + bitW / 2;
 						const isActive = idx === activeBitIdx;
-						const isRevealed = playheadX >= bx + 4;
+						const isRevealed = playheadX >= mx;
 						return (
-							<g key={`bit-hdr-${idx}`}>
+							<g key={`nrz-slot-${idx}`}>
 								{isActive && (
-									<rect
-										x={bx}
-										y={46}
-										width={bitW}
-										height={270}
-										fill={C.indigoBg}
-										opacity={0.42}
-									/>
+									<rect x={bx} y={56} width={bitW} height={186} fill={C.indigoBg} opacity={0.4} />
 								)}
 								<rect
-									x={bx + 28}
+									x={bx + 36}
 									y={10}
-									width={bitW - 56}
-									height={30}
+									width={bitW - 72}
+									height={32}
 									rx={8}
-									fill={
-										isActive
-											? C.indigo
-											: isRevealed
-												? C.indigoBg
-												: C.cardAlt
-									}
-									stroke={
-										isActive || isRevealed ? C.indigo : C.borderStrong
-									}
-									strokeWidth={1.5}
+									fill={isActive ? C.indigo : isRevealed ? C.indigoBg : C.cardAlt}
+									stroke={isActive || isRevealed ? C.indigo : C.borderStrong}
+									strokeWidth={1.6}
 								/>
 								<text
-									x={bx + bitW / 2}
-									y={30}
+									x={mx}
+									y={31}
 									textAnchor="middle"
 									fill={isActive ? "#FFFFFF" : C.textPrimary}
-									fontSize={16}
+									fontSize={17}
 									fontWeight={900}
 									fontFamily={FONT_MONO}
 								>
 									{b}
 								</text>
+								<line x1={bx} y1={56} x2={bx} y2={242} stroke={C.borderStrong} strokeDasharray="5 4" strokeWidth={1.3} />
 							</g>
 						);
 					})}
+					<line x1={x0 + totalW} y1={56} x2={x0 + totalW} y2={242} stroke={C.borderStrong} strokeDasharray="5 4" strokeWidth={1.3} />
 
-					{/* Track Backgrounds & Left Labels */}
-					{tracks.map((t) => (
-						<g key={t.id}>
-							<rect
-								x={16}
-								y={t.yHigh - 16}
-								width={1168}
-								height={80}
-								rx={10}
-								fill={C.bg}
-								stroke={C.border}
-								strokeWidth={1.2}
-							/>
-							<rect
-								x={16}
-								y={t.yHigh - 16}
-								width={6}
-								height={80}
-								rx={3}
-								fill={t.color}
-							/>
-							<text
-								x={34}
-								y={t.yMid - 4}
-								fill={t.color}
-								fontSize={16}
-								fontWeight={900}
-								fontFamily={FONT_MONO}
-							>
-								{t.title}
-							</text>
-							<text
-								x={34}
-								y={t.yMid + 15}
-								fill={C.textSecondary}
-								fontSize={12}
-								fontWeight={700}
-								fontFamily={FONT_SANS}
-							>
-								{t.sub}
-							</text>
+					<g clipPath="url(#ch2-nrz-clip)">
+						<path d={wfPath} fill="none" stroke={C.indigo} strokeWidth={4.2} strokeLinejoin="round" strokeLinecap="round" />
 
-							{/* Voltage axis hints */}
-							<text
-								x={152}
-								y={t.yHigh + 4}
-								textAnchor="end"
-								fill={C.textMuted}
-								fontSize={10.5}
-								fontWeight={700}
-								fontFamily={FONT_MONO}
-							>
-								+V
-							</text>
-							{t.id === "rz" && (
+						{/* Continuous 1 & Continuous 0 flat-line warnings */}
+						<rect x={x0 + 2 * bitW + 14} y={114} width={2 * bitW - 28} height={28} rx={7} fill={C.indigoBg} stroke={C.indigo} strokeWidth={1.3} />
+						<text x={x0 + 3 * bitW} y={133} textAnchor="middle" fill={C.indigo} fontSize={12.5} fontWeight={800} fontFamily={FONT_SANS}>
+							连 1 保持高电平（无跳变 · 易失步）
+						</text>
+
+						<rect x={x0 + 4 * bitW + 14} y={114} width={2 * bitW - 28} height={28} rx={7} fill={C.roseBg} stroke={C.rose} strokeWidth={1.3} />
+						<text x={x0 + 5 * bitW} y={133} textAnchor="middle" fill={C.rose} fontSize={12.5} fontWeight={800} fontFamily={FONT_SANS}>
+							连 0 保持低电平（无跳变 · 易失步）
+						</text>
+
+						{BITS.map((b, idx) => {
+							const bx = x0 + idx * bitW;
+							const mx = bx + bitW / 2;
+							return (
 								<text
-									x={152}
-									y={t.yMid + 4}
-									textAnchor="end"
-									fill={C.amber}
-									fontSize={10.5}
+									key={`nrz-lbl-${idx}`}
+									x={mx}
+									y={222}
+									textAnchor="middle"
+									fill={b === 1 ? C.indigo : C.textSecondary}
+									fontSize={12}
 									fontWeight={800}
 									fontFamily={FONT_MONO}
 								>
-									0V
+									{b === 1 ? "+V → 1" : "-V → 0"}
 								</text>
-							)}
-							<text
-								x={152}
-								y={t.yLow + 4}
-								textAnchor="end"
-								fill={C.textMuted}
-								fontSize={10.5}
-								fontWeight={700}
-								fontFamily={FONT_MONO}
-							>
-								-V
-							</text>
-
-							{/* Horizontal center/zero dashed guide */}
-							<line
-								x1={x0 - 26}
-								y1={t.yMid}
-								x2={x0 + totalW}
-								y2={t.yMid}
-								stroke={t.id === "rz" ? `${C.amber}70` : C.border}
-								strokeDasharray={t.id === "rz" ? "5 4" : "3 5"}
-								strokeWidth={t.id === "rz" ? 1.5 : 1}
-							/>
-						</g>
-					))}
-
-					{/* NRZI initial state badge */}
-					<text
-						x={x0 - 13}
-						y={290}
-						textAnchor="middle"
-						fill={C.sky}
-						fontSize={10}
-						fontWeight={800}
-						fontFamily={FONT_SANS}
-					>
-						初态低
-					</text>
-
-					{/* Vertical Bit-Slot Dashed Guides & Mid-Bit Dotted Guides */}
-					{Array.from({ length: BITS.length + 1 }).map((_, idx) => {
-						const x = x0 + idx * bitW;
-						return (
-							<g key={`vguide-${idx}`}>
-								<line
-									x1={x}
-									y1={48}
-									x2={x}
-									y2={316}
-									stroke={C.borderStrong}
-									strokeDasharray="5 4"
-									strokeWidth={1.3}
-								/>
-								{idx < BITS.length && (
-									<line
-										x1={x + bitW / 2}
-										y1={56}
-										x2={x + bitW / 2}
-										y2={316}
-										stroke={C.border}
-										strokeDasharray="2 5"
-										strokeWidth={1}
-									/>
-								)}
-							</g>
-						);
-					})}
-
-					{/* Animated Clipped Waveforms */}
-					<g clipPath="url(#ch2-reveal-clip)">
-						{tracks.map((t) => (
-							<path
-								key={`wf-${t.id}`}
-								d={t.path}
-								fill="none"
-								stroke={t.color}
-								strokeWidth={3.6}
-								strokeLinejoin="round"
-								strokeLinecap="round"
-							/>
-						))}
-
-						{/* NRZ consecutive 1s and 0s callout */}
-						<rect
-							x={x0 + 2 * bitW + 10}
-							y={80}
-							width={bitW * 2 - 20}
-							height={22}
-							rx={6}
-							fill={C.indigoBg}
-							stroke={C.indigo}
-							strokeWidth={1}
-						/>
-						<text
-							x={x0 + 3 * bitW}
-							y={95}
-							textAnchor="middle"
-							fill={C.indigoDark}
-							fontSize={11}
-							fontWeight={800}
-							fontFamily={FONT_SANS}
-						>
-							连 1 无跳变（难同步）
-						</text>
-
-						<rect
-							x={x0 + 4 * bitW + 10}
-							y={88}
-							width={bitW * 2 - 20}
-							height={22}
-							rx={6}
-							fill={C.roseBg}
-							stroke={C.rose}
-							strokeWidth={1}
-						/>
-						<text
-							x={x0 + 5 * bitW}
-							y={103}
-							textAnchor="middle"
-							fill={C.rose}
-							fontSize={11}
-							fontWeight={800}
-							fontFamily={FONT_SANS}
-						>
-							连 0 无跳变（难同步）
-						</text>
-
-						{/* RZ return-to-zero mid-bit dots */}
-						{BITS.map((_, idx) => (
-							<circle
-								key={`rz-dot-${idx}`}
-								cx={x0 + idx * bitW + bitW / 2}
-								cy={186}
-								r={4}
-								fill={C.amber}
-							/>
-						))}
-
-						{/* NRZI flip markers on bit=1 */}
-						{NRZI_DATA.map((d, idx) => {
-							const bx = x0 + idx * bitW;
-							if (!d.flipped) return null;
-							return (
-								<g key={`nrzi-flip-${idx}`}>
-									<circle
-										cx={bx}
-										cy={276}
-										r={5.5}
-										fill={C.skyBg}
-										stroke={C.sky}
-										strokeWidth={2}
-									/>
-									<text
-										x={bx + 28}
-										y={271}
-										textAnchor="middle"
-										fill={C.sky}
-										fontSize={10.5}
-										fontWeight={800}
-										fontFamily={FONT_SANS}
-									>
-										1:翻转
-									</text>
-								</g>
 							);
 						})}
-
-						{/* NRZI consecutive 0s warning */}
-						<rect
-							x={x0 + 4 * bitW + 14}
-							y={266}
-							width={bitW * 2 - 28}
-							height={22}
-							rx={6}
-							fill={C.roseBg}
-							stroke={C.rose}
-							strokeWidth={1}
-						/>
-						<text
-							x={x0 + 5 * bitW}
-							y={281}
-							textAnchor="middle"
-							fill={C.rose}
-							fontSize={11}
-							fontWeight={800}
-							fontFamily={FONT_SANS}
-						>
-							连 0 电平不变（仍失步）
-						</text>
 					</g>
 
-					{/* Animated Playhead */}
 					{progress > 0 && progress < 1 && (
 						<g>
-							<line
-								x1={playheadX}
-								y1={44}
-								x2={playheadX}
-								y2={318}
-								stroke={C.rose}
-								strokeWidth={2.2}
-							/>
-							<polygon
-								points={`${playheadX - 6},42 ${playheadX + 6},42 ${playheadX},50`}
-								fill={C.rose}
-							/>
+							<line x1={playheadX} y1={48} x2={playheadX} y2={244} stroke={C.indigo} strokeWidth={2.4} />
+							<polygon points={`${playheadX - 6},46 ${playheadX + 6},46 ${playheadX},54`} fill={C.indigo} />
 						</g>
 					)}
 				</svg>
 			</div>
 
-			{/* Bottom 3-Column Summary Cards */}
-			<div
-				style={{
-					display: "grid",
-					gridTemplateColumns: "1fr 1fr 1fr",
-					gap: 12,
-					height: 118,
-					flexShrink: 0,
-				}}
-			>
-				{[
-					{
-						badge: "NRZ · 不归零码",
-						color: C.indigo,
-						bg: C.indigoBg,
-						rule: "高电平 = 1，低电平 = 0，全周期保持",
-						prosCons: "❌ 无自同步能力，需额外时钟线；优点：波特率 = 比特率",
-					},
-					{
-						badge: "RZ · 归零码",
-						color: C.amber,
-						bg: C.amberBg,
-						rule: "前半周期表 1/0，后半周期强制归零（0V）",
-						prosCons: "✅ 每位自带时钟跳变；缺点：归零占用一半带宽，效率低",
-					},
-					{
-						badge: "NRZI · 反向不归零码",
-						color: C.sky,
-						bg: C.skyBg,
-						rule: "遇 1 电平翻转，遇 0 电平保持不变",
-						prosCons: "⚠️ 连 1 可同步，但遇连续 0 仍无跳变（USB 用位填充解决）",
-					},
-				].map((c) => (
-					<div
-						key={c.badge}
-						style={{
-							background: C.card,
-							border: `1.5px solid ${C.border}`,
-							borderTop: `3.5px solid ${c.color}`,
-							borderRadius: 12,
-							padding: "10px 14px",
-							display: "flex",
-							flexDirection: "column",
-							justifyContent: "space-between",
-						}}
-					>
-						<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-							<Badge text={c.badge} color={c.color} bg={c.bg} />
-						</div>
-						<div
-							style={{
-								fontSize: 12.5,
-								fontWeight: 800,
-								color: C.textPrimary,
-							}}
-						>
-							{c.rule}
-						</div>
-						<div
-							style={{
-								fontSize: 11.5,
-								fontWeight: 600,
-								color: C.textSecondary,
-								lineHeight: 1.35,
-							}}
-						>
-							{c.prosCons}
-						</div>
+			{/* Bottom 2-Column Insight Cards */}
+			<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, height: 112, flexShrink: 0 }}>
+				<div
+					style={{
+						background: C.card,
+						border: `1.5px solid ${C.border}`,
+						borderLeft: `4px solid ${C.indigo}`,
+						borderRadius: 12,
+						padding: "12px 16px",
+						display: "flex",
+						flexDirection: "column",
+						justifyContent: "space-between",
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+						<Badge text="优点：高效率" color={C.indigo} bg={C.indigoBg} />
+						<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+							1 码元 = 1 比特，波特率等于比特率
+						</span>
 					</div>
-				))}
+					<div style={{ fontSize: 12.5, color: C.textSecondary, lineHeight: 1.45 }}>
+						每个比特周期内最多只发生 1 次电平变化（甚至不变化），
+						<strong>无需额外带宽开销（R_B = R_b）</strong>，电路实现最简单。
+					</div>
+				</div>
+				<div
+					style={{
+						background: C.card,
+						border: `1.5px solid ${C.border}`,
+						borderLeft: `4px solid ${C.rose}`,
+						borderRadius: 12,
+						padding: "12px 16px",
+						display: "flex",
+						flexDirection: "column",
+						justifyContent: "space-between",
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+						<Badge text="缺点：无时钟" color={C.rose} bg={C.roseBg} />
+						<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+							必须依赖独立时钟线同步采样边界
+						</span>
+					</div>
+					<div style={{ fontSize: 12.5, color: C.textSecondary, lineHeight: 1.45 }}>
+						当出现长串连 1 或连 0 时，接收端无法从波形中分辨有几个比特，因此
+						<strong>408 考点常考 NRZ 不具备自同步能力</strong>。
+					</div>
+				</div>
 			</div>
 		</div>
 	);
 };
 
 // ============================================================================
-// CHAPTER 03: 曼彻斯特编码（Manchester） (660..1080, duration 420)
+// CHAPTER 03: RZ 归零码 (570..900, duration 330)
 // ============================================================================
+const Chapter03Rz: React.FC<{ localFrame: number }> = ({ localFrame }) => {
+	const x0 = 150;
+	const bitW = 142;
+	const totalW = bitW * BITS.length;
+
+	const progress = interpolate(localFrame, [24, 240], [0, 1], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+	});
+	const playheadX = x0 + progress * totalW;
+	const activeBitIdx =
+		progress > 0 && progress < 1 ? Math.min(6, Math.floor(progress * 7)) : -1;
+
+	const yHigh = 84;
+	const yMid = 132;
+	const yLow = 180;
+	const wfPath = buildWaveformPath(RZ_HALF, x0, bitW, yHigh, yMid, yLow);
+
+	return (
+		<div
+			style={{
+				display: "flex",
+				flexDirection: "column",
+				gap: 12,
+				height: "100%",
+				width: "100%",
+				boxSizing: "border-box",
+			}}
+		>
+			<div style={{ display: "flex", gap: 12, height: 58, flexShrink: 0 }}>
+				<div
+					style={{
+						flex: "1.25 1 0",
+						background: C.amberBg,
+						border: `1.5px solid ${C.amber}`,
+						borderRadius: 11,
+						padding: "0 16px",
+						display: "flex",
+						alignItems: "center",
+						gap: 10,
+					}}
+				>
+					<Badge text="RZ 规则" color="#FFFFFF" bg={C.amber} />
+					<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+						前半周期：<span style={{ color: C.amber }}>+V=1 / -V=0</span>
+						&nbsp;｜&nbsp;后半周期：<strong>一律归回 0V</strong>
+					</span>
+				</div>
+				<div
+					style={{
+						flex: "1 1 0",
+						background: C.emeraldBg,
+						border: `1.5px solid ${C.emerald}`,
+						borderRadius: 11,
+						padding: "0 14px",
+						display: "flex",
+						alignItems: "center",
+						gap: 8,
+					}}
+				>
+					<Badge text="自同步" color="#FFFFFF" bg={C.emerald} />
+					<span style={{ fontSize: 12.2, fontWeight: 700, color: C.textPrimary }}>
+						每位中间必有一次归零跳变可提取时钟，但<strong>波特率翻倍 (2R_b)</strong>！
+					</span>
+				</div>
+			</div>
+
+			<div
+				style={{
+					flex: 1,
+					background: C.card,
+					border: `1.5px solid ${C.border}`,
+					borderRadius: 14,
+					padding: "10px 14px",
+					minHeight: 0,
+				}}
+			>
+				<svg viewBox="0 0 1200 256" style={{ width: "100%", height: "100%", display: "block" }}>
+					<defs>
+						<clipPath id="ch3-rz-clip">
+							<rect x={0} y={0} width={playheadX + 2} height={256} />
+						</clipPath>
+					</defs>
+					<rect x={16} y={54} width={1168} height={190} rx={12} fill={C.bg} stroke={C.border} strokeWidth={1.3} />
+					<rect x={16} y={54} width={6} height={190} rx={3} fill={C.amber} />
+
+					<text x={36} y={114} fill={C.amber} fontSize={17} fontWeight={900} fontFamily={FONT_SANS}>
+						RZ
+					</text>
+					<text x={36} y={136} fill={C.textSecondary} fontSize={12.5} fontWeight={700} fontFamily={FONT_SANS}>
+						归零码
+					</text>
+					<text x={36} y={160} fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						R_B = 2R_b
+					</text>
+
+					<text x={136} y={yHigh + 5} textAnchor="end" fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						+V
+					</text>
+					<text x={136} y={yMid + 4} textAnchor="end" fill={C.amber} fontSize={11} fontWeight={800} fontFamily={FONT_MONO}>
+						0V
+					</text>
+					<text x={136} y={yLow + 5} textAnchor="end" fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						-V
+					</text>
+					<line x1={x0} y1={yMid} x2={x0 + totalW} y2={yMid} stroke={`${C.amber}70`} strokeDasharray="4 4" strokeWidth={1.3} />
+
+					{BITS.map((b, idx) => {
+						const bx = x0 + idx * bitW;
+						const mx = bx + bitW / 2;
+						const isActive = idx === activeBitIdx;
+						const isRevealed = playheadX >= mx;
+						return (
+							<g key={`rz-slot-${idx}`}>
+								{isActive && (
+									<rect x={bx} y={56} width={bitW} height={186} fill={C.amberBg} opacity={0.35} />
+								)}
+								<rect
+									x={bx + 36}
+									y={10}
+									width={bitW - 72}
+									height={32}
+									rx={8}
+									fill={isActive ? C.amber : isRevealed ? C.amberBg : C.cardAlt}
+									stroke={isActive || isRevealed ? C.amber : C.borderStrong}
+									strokeWidth={1.6}
+								/>
+								<text
+									x={mx}
+									y={31}
+									textAnchor="middle"
+									fill={isActive ? "#FFFFFF" : C.textPrimary}
+									fontSize={17}
+									fontWeight={900}
+									fontFamily={FONT_MONO}
+								>
+									{b}
+								</text>
+								<line x1={bx} y1={56} x2={bx} y2={242} stroke={C.borderStrong} strokeDasharray="5 4" strokeWidth={1.3} />
+								<line x1={mx} y1={66} x2={mx} y2={200} stroke={`${C.amber}55`} strokeDasharray="3 3" strokeWidth={1.3} />
+							</g>
+						);
+					})}
+					<line x1={x0 + totalW} y1={56} x2={x0 + totalW} y2={242} stroke={C.borderStrong} strokeDasharray="5 4" strokeWidth={1.3} />
+
+					<g clipPath="url(#ch3-rz-clip)">
+						<path d={wfPath} fill="none" stroke={C.amber} strokeWidth={4.2} strokeLinejoin="round" strokeLinecap="round" />
+						{BITS.map((b, idx) => {
+							const bx = x0 + idx * bitW;
+							const mx = bx + bitW / 2;
+							return (
+								<g key={`rz-mark-${idx}`}>
+									<circle cx={mx} cy={yMid} r={4.5} fill="#FFFFFF" stroke={C.amber} strokeWidth={2.2} />
+									<rect x={bx + 20} y={204} width={bitW - 40} height={25} rx={6} fill={C.amberBg} stroke={`${C.amber}65`} strokeWidth={1.2} />
+									<text x={mx} y={221} textAnchor="middle" fill={C.amber} fontSize={11.5} fontWeight={800} fontFamily={FONT_SANS}>
+										{b === 1 ? "+V→归0 (1)" : "-V→归0 (0)"}
+									</text>
+								</g>
+							);
+						})}
+					</g>
+
+					{progress > 0 && progress < 1 && (
+						<g>
+							<line x1={playheadX} y1={48} x2={playheadX} y2={244} stroke={C.amber} strokeWidth={2.4} />
+							<polygon points={`${playheadX - 6},46 ${playheadX + 6},46 ${playheadX},54`} fill={C.amber} />
+						</g>
+					)}
+				</svg>
+			</div>
+
+			<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, height: 112, flexShrink: 0 }}>
+				<div
+					style={{
+						background: C.card,
+						border: `1.5px solid ${C.border}`,
+						borderLeft: `4px solid ${C.emerald}`,
+						borderRadius: 12,
+						padding: "12px 16px",
+						display: "flex",
+						flexDirection: "column",
+						justifyContent: "space-between",
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+						<Badge text="优点：自带时钟" color={C.emerald} bg={C.emeraldBg} />
+						<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+							无论连 1 还是连 0，每位都会归零跳变
+						</span>
+					</div>
+					<div style={{ fontSize: 12.5, color: C.textSecondary, lineHeight: 1.45 }}>
+						每个码元后半段回到 0V，接收端可直接从每次归零沿恢复同步时钟，彻底摆脱独立时钟线。
+					</div>
+				</div>
+				<div
+					style={{
+						background: C.card,
+						border: `1.5px solid ${C.border}`,
+						borderLeft: `4px solid ${C.amber}`,
+						borderRadius: 12,
+						padding: "12px 16px",
+						display: "flex",
+						flexDirection: "column",
+						justifyContent: "space-between",
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+						<Badge text="代价：带宽翻倍" color={C.amber} bg={C.amberBg} />
+						<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+							1 比特需 2 个电平段，信道利用率减半
+						</span>
+					</div>
+					<div style={{ fontSize: 12.5, color: C.textSecondary, lineHeight: 1.45 }}>
+						归零段不携带额外数据信息，却使信号变化频率加倍（<strong>R_B = 2 R_b</strong>），需要 3 种电平 (+V/0V/-V)。
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+};
+
+// ============================================================================
+// CHAPTER 04: NRZI 反向不归零码 — 遇 1 边界跳变停顿提示 (900..1320, duration 420)
+// ============================================================================
+const NRZI_STOPS: ReadonlyArray<PausedStop> = NRZI_DATA.map((d, idx) =>
+	d.flipped ? { pos: idx, bitIdx: idx, pauseFrames: 30 } : null,
+).filter((s): s is PausedStop => s !== null);
+
+const Chapter04Nrzi: React.FC<{ localFrame: number }> = ({ localFrame }) => {
+	const x0 = 162;
+	const bitW = 140;
+	const totalW = bitW * BITS.length; // 980 -> 162..1142
+	const stubW = 34;
+
+	// Pause 30f on every bit-1 boundary jump (4 jumps = 120f) + 210f smooth sweep = 330f
+	const { pos, pausedStop, pauseProgress } = computePausedPlayhead(
+		localFrame,
+		22,
+		210,
+		-stubW / bitW,
+		BITS.length,
+		NRZI_STOPS,
+	);
+	const playheadX = x0 + pos * bitW;
+	const isSweeping = localFrame > 22 && pos < BITS.length;
+	const activeBitIdx = pausedStop
+		? pausedStop.bitIdx
+		: isSweeping && pos >= 0
+			? Math.min(6, Math.floor(pos))
+			: -1;
+
+	const yHigh = 96;
+	const yMid = 140;
+	const yLow = 184;
+	const wfPath = buildWaveformPath(
+		NRZI_DATA.map((d) => d.half),
+		x0,
+		bitW,
+		yHigh,
+		yMid,
+		yLow,
+		NRZI_INIT,
+		stubW,
+	);
+
+	return (
+		<div
+			style={{
+				display: "flex",
+				flexDirection: "column",
+				gap: 12,
+				height: "100%",
+				width: "100%",
+				boxSizing: "border-box",
+			}}
+		>
+			<div style={{ display: "flex", gap: 12, height: 58, flexShrink: 0 }}>
+				<div
+					style={{
+						flex: "1.25 1 0",
+						background: C.skyBg,
+						border: `1.5px solid ${C.sky}`,
+						borderRadius: 11,
+						padding: "0 16px",
+						display: "flex",
+						alignItems: "center",
+						gap: 10,
+					}}
+				>
+					<Badge text="NRZI 规则" color="#FFFFFF" bg={C.sky} />
+					<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+						位起始边界：<span style={{ color: C.sky }}>电平翻转跳变 = 1</span>
+						&nbsp;｜&nbsp;
+						<span style={{ color: C.textSecondary }}>电平不变 = 0</span>
+					</span>
+				</div>
+				<div
+					style={{
+						flex: "1 1 0",
+						background: C.amberBg,
+						border: `1.5px solid ${C.amber}`,
+						borderRadius: 11,
+						padding: "0 14px",
+						display: "flex",
+						alignItems: "center",
+						gap: 8,
+					}}
+				>
+					<Badge text="跳变停顿" color="#FFFFFF" bg={C.amber} />
+					<span style={{ fontSize: 12.2, fontWeight: 700, color: C.textPrimary }}>
+						每当遇到<strong>边界翻转跳变</strong>时短暂停顿，提示该跳变直接得出 <strong>1</strong>！
+					</span>
+				</div>
+			</div>
+
+			<div
+				style={{
+					flex: 1,
+					background: C.card,
+					border: `1.5px solid ${C.border}`,
+					borderRadius: 14,
+					padding: "10px 14px",
+					minHeight: 0,
+				}}
+			>
+				<svg viewBox="0 0 1200 256" style={{ width: "100%", height: "100%", display: "block" }}>
+					<defs>
+						<clipPath id="ch4-nrzi-clip">
+							<rect x={0} y={0} width={playheadX + (pausedStop ? 3 : 2)} height={256} />
+						</clipPath>
+					</defs>
+					<rect x={16} y={54} width={1168} height={190} rx={12} fill={C.bg} stroke={C.border} strokeWidth={1.3} />
+					<rect x={16} y={54} width={6} height={190} rx={3} fill={C.sky} />
+
+					<text x={36} y={114} fill={C.sky} fontSize={17} fontWeight={900} fontFamily={FONT_SANS}>
+						NRZI
+					</text>
+					<text x={36} y={136} fill={C.textSecondary} fontSize={12} fontWeight={700} fontFamily={FONT_SANS}>
+						反向不归零
+					</text>
+					<text x={36} y={160} fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_SANS}>
+						遇 1 翻转
+					</text>
+
+					<text x={122} y={yHigh + 5} textAnchor="end" fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						+V
+					</text>
+					<text x={122} y={yLow + 5} textAnchor="end" fill={C.textMuted} fontSize={11} fontWeight={700} fontFamily={FONT_MONO}>
+						-V
+					</text>
+					<text x={x0 - stubW / 2} y={yLow + 18} textAnchor="middle" fill={C.textMuted} fontSize={10} fontWeight={700} fontFamily={FONT_SANS}>
+						初态-V
+					</text>
+					<line x1={x0 - stubW} y1={yMid} x2={x0 + totalW} y2={yMid} stroke={C.border} strokeDasharray="4 4" strokeWidth={1.2} />
+
+					{BITS.map((b, idx) => {
+						const bx = x0 + idx * bitW;
+						const mx = bx + bitW / 2;
+						const isPausedHere = pausedStop?.bitIdx === idx;
+						const isActive = idx === activeBitIdx;
+						const isRevealed = playheadX >= bx + (b === 1 ? 0 : bitW / 2);
+						return (
+							<g key={`nrzi-slot-${idx}`}>
+								{(isActive || isPausedHere) && (
+									<rect
+										x={bx}
+										y={56}
+										width={bitW}
+										height={186}
+										fill={C.skyBg}
+										opacity={isPausedHere ? 0.55 : 0.3}
+									/>
+								)}
+								<rect
+									x={bx + 34}
+									y={isPausedHere ? 7 : 10}
+									width={bitW - 68}
+									height={isPausedHere ? 36 : 32}
+									rx={8}
+									fill={isPausedHere || isActive ? C.sky : isRevealed ? C.skyBg : C.cardAlt}
+									stroke={isPausedHere || isActive || isRevealed ? C.sky : C.borderStrong}
+									strokeWidth={isPausedHere ? 2.4 : 1.6}
+								/>
+								<text
+									x={mx}
+									y={isPausedHere ? 31 : 31}
+									textAnchor="middle"
+									fill={isPausedHere || isActive ? "#FFFFFF" : C.textPrimary}
+									fontSize={isPausedHere ? 19 : 17}
+									fontWeight={900}
+									fontFamily={FONT_MONO}
+								>
+									{b}
+								</text>
+								<line x1={bx} y1={56} x2={bx} y2={242} stroke={C.borderStrong} strokeDasharray="5 4" strokeWidth={1.3} />
+							</g>
+						);
+					})}
+					<line x1={x0 + totalW} y1={56} x2={x0 + totalW} y2={242} stroke={C.borderStrong} strokeDasharray="5 4" strokeWidth={1.3} />
+
+					<g clipPath="url(#ch4-nrzi-clip)">
+						<path d={wfPath} fill="none" stroke={C.sky} strokeWidth={4.2} strokeLinejoin="round" strokeLinecap="round" />
+
+						{NRZI_DATA.map((d, idx) => {
+							const bx = x0 + idx * bitW;
+							const mx = bx + bitW / 2;
+							return (
+								<g key={`nrzi-dot-${idx}`}>
+									{d.flipped ? (
+										<circle cx={bx} cy={yMid} r={5.5} fill="#FFFFFF" stroke={C.sky} strokeWidth={2.6} />
+									) : (
+										<circle cx={bx} cy={levelToY(d.half[0], yHigh, yMid, yLow)} r={4} fill="#FFFFFF" stroke={C.textMuted} strokeWidth={1.8} />
+									)}
+									<rect
+										x={bx + 22}
+										y={204}
+										width={bitW - 44}
+										height={25}
+										rx={6}
+										fill={d.flipped ? C.skyBg : C.cardAlt}
+										stroke={d.flipped ? `${C.sky}70` : C.borderStrong}
+										strokeWidth={1.2}
+									/>
+									<text
+										x={mx}
+										y={221}
+										textAnchor="middle"
+										fill={d.flipped ? C.sky : C.textSecondary}
+										fontSize={11.5}
+										fontWeight={800}
+										fontFamily={FONT_SANS}
+									>
+										{d.flipped ? "翻转跳变 = 1" : "电平不变 = 0"}
+									</text>
+								</g>
+							);
+						})}
+
+						{/* Continuous 0 warning */}
+						<rect x={x0 + 4 * bitW + 14} y={114} width={2 * bitW - 28} height={26} rx={7} fill={C.roseBg} stroke={C.rose} strokeWidth={1.2} />
+						<text x={x0 + 5 * bitW} y={131} textAnchor="middle" fill={C.rose} fontSize={12} fontWeight={800} fontFamily={FONT_SANS}>
+							连 0 电平不变（仍会失步）
+						</text>
+					</g>
+
+					{/* Playhead */}
+					{isSweeping && (
+						<g>
+							<line
+								x1={playheadX}
+								y1={48}
+								x2={playheadX}
+								y2={244}
+								stroke={pausedStop ? C.sky : C.indigo}
+								strokeWidth={pausedStop ? 2.8 : 2.2}
+							/>
+							<polygon
+								points={`${playheadX - 6},46 ${playheadX + 6},46 ${playheadX},54`}
+								fill={pausedStop ? C.sky : C.indigo}
+							/>
+						</g>
+					)}
+
+					{/* Animated Transition Callout when paused on a bit-1 flip */}
+					{pausedStop && (
+						<TransitionBitCallout
+							stopX={x0 + pausedStop.pos * bitW}
+							yMid={yMid}
+							bitCenterX={x0 + pausedStop.bitIdx * bitW + bitW / 2}
+							bitHeaderBottomY={43}
+							bitValue={1}
+							reasonText="⚡ 边界翻转跳变"
+							accent={C.sky}
+							accentBg={C.skyBg}
+							pauseProgress={pauseProgress}
+						/>
+					)}
+				</svg>
+			</div>
+
+			<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, height: 112, flexShrink: 0 }}>
+				<div
+					style={{
+						background: C.card,
+						border: `1.5px solid ${C.border}`,
+						borderLeft: `4px solid ${C.sky}`,
+						borderRadius: 12,
+						padding: "12px 16px",
+						display: "flex",
+						flexDirection: "column",
+						justifyContent: "space-between",
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+						<Badge text="优势：抗连 1" color={C.sky} bg={C.skyBg} />
+						<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+							用「跳变」代表 1，兼具 R_B = R_b 高效率
+						</span>
+					</div>
+					<div style={{ fontSize: 12.5, color: C.textSecondary, lineHeight: 1.45 }}>
+						每逢 1 就在位起始边界翻转电平，连续 1 可持续提供同步跳变，且不增加码元数量。
+					</div>
+				</div>
+				<div
+					style={{
+						background: C.card,
+						border: `1.5px solid ${C.border}`,
+						borderLeft: `4px solid ${C.rose}`,
+						borderRadius: 12,
+						padding: "12px 16px",
+						display: "flex",
+						flexDirection: "column",
+						justifyContent: "space-between",
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+						<Badge text="局限：怕连 0" color={C.rose} bg={C.roseBg} />
+						<span style={{ fontSize: 14, fontWeight: 800, color: C.textPrimary }}>
+							连 0 仍无跳变（USB 用位填充解决）
+						</span>
+					</div>
+					<div style={{ fontSize: 12.5, color: C.textSecondary, lineHeight: 1.45 }}>
+						连续 0 导致长时间平直，因此实际总线（如 USB 2.0）在 NRZI 基础上配合
+						<strong>连续 6 个 0 插入位填充</strong>强制产生跳变。
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+};
+// ============================================================================
+// CHAPTER 05: 曼彻斯特编码（Manchester）— 位中跳变停顿提示 (1320..1770, duration 450)
+// ============================================================================
+const MANCHESTER_STOPS: ReadonlyArray<PausedStop> = BITS.map((_, idx) => ({
+	pos: idx + 0.5,
+	bitIdx: idx,
+	pauseFrames: 28,
+}));
+
 const Chapter03Manchester: React.FC<{ localFrame: number }> = ({
 	localFrame,
 }) => {
@@ -1553,14 +2076,22 @@ const Chapter03Manchester: React.FC<{ localFrame: number }> = ({
 	const bitW = 142;
 	const totalW = bitW * BITS.length; // 994 -> 150..1144 inside 1200
 
-	// Sweep playhead from localFrame 30..310 (40 frames/bit), then 110 frames to inspect
-	const progress = interpolate(localFrame, [30, 310], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-	});
-	const playheadX = x0 + progress * totalW;
-	const activeBitIdx =
-		progress > 0 && progress < 1 ? Math.min(6, Math.floor(progress * 7)) : -1;
+	// 7 mid-bit pauses * 28f = 196f + 168f sweep = 364f (leaves ~60f final full view)
+	const { pos, pausedStop, pauseProgress } = computePausedPlayhead(
+		localFrame,
+		22,
+		168,
+		0,
+		BITS.length,
+		MANCHESTER_STOPS,
+	);
+	const playheadX = x0 + pos * bitW;
+	const isSweeping = localFrame > 22 && pos < BITS.length;
+	const activeBitIdx = pausedStop
+		? pausedStop.bitIdx
+		: isSweeping
+			? Math.min(6, Math.floor(pos))
+			: -1;
 
 	const yHigh = 86;
 	const yMid = 132;
@@ -1660,7 +2191,7 @@ const Chapter03Manchester: React.FC<{ localFrame: number }> = ({
 				>
 					<defs>
 						<clipPath id="ch3-reveal-clip">
-							<rect x={0} y={0} width={playheadX} height={256} />
+							<rect x={0} y={0} width={playheadX + (pausedStop ? 3 : 2)} height={256} />
 						</clipPath>
 					</defs>
 
@@ -1896,21 +2427,36 @@ const Chapter03Manchester: React.FC<{ localFrame: number }> = ({
 					</g>
 
 					{/* Playhead */}
-					{progress > 0 && progress < 1 && (
+					{isSweeping && (
 						<g>
 							<line
 								x1={playheadX}
 								y1={48}
 								x2={playheadX}
 								y2={244}
-								stroke={C.rose}
-								strokeWidth={2.4}
+								stroke={pausedStop ? (BITS[pausedStop.bitIdx] === 1 ? C.emerald : C.sky) : C.rose}
+								strokeWidth={pausedStop ? 2.8 : 2.4}
 							/>
 							<polygon
 								points={`${playheadX - 6},46 ${playheadX + 6},46 ${playheadX},54`}
-								fill={C.rose}
+								fill={pausedStop ? (BITS[pausedStop.bitIdx] === 1 ? C.emerald : C.sky) : C.rose}
 							/>
 						</g>
+					)}
+
+					{/* Animated Transition Callout when paused on mid-bit transition */}
+					{pausedStop && (
+						<TransitionBitCallout
+							stopX={x0 + pausedStop.pos * bitW}
+							yMid={yMid}
+							bitCenterX={x0 + pausedStop.bitIdx * bitW + bitW / 2}
+							bitHeaderBottomY={42}
+							bitValue={BITS[pausedStop.bitIdx]}
+							reasonText={BITS[pausedStop.bitIdx] === 1 ? "↓ 高→低跳变" : "↑ 低→高跳变"}
+							accent={BITS[pausedStop.bitIdx] === 1 ? C.emerald : C.sky}
+							accentBg={BITS[pausedStop.bitIdx] === 1 ? C.emeraldBg : C.skyBg}
+							pauseProgress={pauseProgress}
+						/>
 					)}
 				</svg>
 			</div>
@@ -2008,6 +2554,10 @@ const Chapter03Manchester: React.FC<{ localFrame: number }> = ({
 // ============================================================================
 // CHAPTER 04: 差分曼彻斯特编码（Differential Manchester） (1080..1470, duration 390)
 // ============================================================================
+const DIFF_STOPS: ReadonlyArray<PausedStop> = DIFF_DATA.map((d, idx) =>
+	d.boundaryJump ? { pos: idx, bitIdx: idx, pauseFrames: 34 } : null,
+).filter((s): s is PausedStop => s !== null);
+
 const Chapter04DiffManchester: React.FC<{ localFrame: number }> = ({
 	localFrame,
 }) => {
@@ -2015,13 +2565,22 @@ const Chapter04DiffManchester: React.FC<{ localFrame: number }> = ({
 	const bitW = 140;
 	const totalW = bitW * BITS.length; // 980 -> 162..1142 inside 1200
 
-	const progress = interpolate(localFrame, [28, 298], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-	});
-	const playheadX = x0 + progress * totalW;
-	const activeBitIdx =
-		progress > 0 && progress < 1 ? Math.min(6, Math.floor(progress * 7)) : -1;
+	// 3 boundary-jump pauses * 34f = 102f + 228f sweep = 330f (leaves ~98f full view)
+	const { pos, pausedStop, pauseProgress } = computePausedPlayhead(
+		localFrame,
+		22,
+		228,
+		-34 / bitW,
+		BITS.length,
+		DIFF_STOPS,
+	);
+	const playheadX = x0 + pos * bitW;
+	const isSweeping = localFrame > 22 && pos < BITS.length;
+	const activeBitIdx = pausedStop
+		? pausedStop.bitIdx
+		: isSweeping && pos >= 0
+			? Math.min(6, Math.floor(pos))
+			: -1;
 
 	const yHigh = 104;
 	const yMid = 144;
@@ -2126,7 +2685,7 @@ const Chapter04DiffManchester: React.FC<{ localFrame: number }> = ({
 				>
 					<defs>
 						<clipPath id="ch4-reveal-clip">
-							<rect x={0} y={0} width={playheadX} height={264} />
+							<rect x={0} y={0} width={playheadX + (pausedStop ? 3 : 2)} height={264} />
 						</clipPath>
 					</defs>
 
@@ -2386,21 +2945,36 @@ const Chapter04DiffManchester: React.FC<{ localFrame: number }> = ({
 					</g>
 
 					{/* Playhead */}
-					{progress > 0 && progress < 1 && (
+					{isSweeping && (
 						<g>
 							<line
 								x1={playheadX}
 								y1={46}
 								x2={playheadX}
 								y2={254}
-								stroke={C.indigo}
-								strokeWidth={2.4}
+								stroke={pausedStop ? C.rose : C.indigo}
+								strokeWidth={pausedStop ? 2.8 : 2.4}
 							/>
 							<polygon
 								points={`${playheadX - 6},44 ${playheadX + 6},44 ${playheadX},52`}
-								fill={C.indigo}
+								fill={pausedStop ? C.rose : C.indigo}
 							/>
 						</g>
+					)}
+
+					{/* Animated Transition Callout when paused on a bit-0 boundary jump */}
+					{pausedStop && (
+						<TransitionBitCallout
+							stopX={x0 + pausedStop.pos * bitW}
+							yMid={yMid}
+							bitCenterX={x0 + pausedStop.bitIdx * bitW + bitW / 2}
+							bitHeaderBottomY={42}
+							bitValue={0}
+							reasonText="⚡ 边界有跳变"
+							accent={C.rose}
+							accentBg={C.roseBg}
+							pauseProgress={pauseProgress}
+						/>
 					)}
 				</svg>
 			</div>
@@ -2957,12 +3531,14 @@ export const CnLineCodingLesson: React.FC<CnLineCodingLessonProps> = ({
 				}}
 			>
 				{chapterIdx === 0 && <Chapter01Overview localFrame={localFrame} />}
-				{chapterIdx === 1 && <Chapter02NrzRzNrzi localFrame={localFrame} />}
-				{chapterIdx === 2 && <Chapter03Manchester localFrame={localFrame} />}
-				{chapterIdx === 3 && (
+				{chapterIdx === 1 && <Chapter02Nrz localFrame={localFrame} />}
+				{chapterIdx === 2 && <Chapter03Rz localFrame={localFrame} />}
+				{chapterIdx === 3 && <Chapter04Nrzi localFrame={localFrame} />}
+				{chapterIdx === 4 && <Chapter03Manchester localFrame={localFrame} />}
+				{chapterIdx === 5 && (
 					<Chapter04DiffManchester localFrame={localFrame} />
 				)}
-				{chapterIdx === 4 && (
+				{chapterIdx === 6 && (
 					<Chapter05ComparisonAndExam localFrame={localFrame} />
 				)}
 			</div>

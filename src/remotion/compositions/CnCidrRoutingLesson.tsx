@@ -35,12 +35,12 @@ export const CHAPTERS: ChapterMeta[] = [
 			"408 CIDR 基础 · 总 IP 数 = 2^(32-n)，可用主机数 = 2^(32-n) - 2（减全 0 网络号与全 1 广播地址）",
 	},
 	{
-		label: "02 定长/变长子网划分（VLSM 切分树）",
+		label: "02 定长/变长子网划分（VLSM 草稿纸笔算）",
 		frame: 330,
 		duration: 390,
-		description: "192.168.1.0/24 按需从大到小切分：Dept A(/25) → Dept B(/26) → Dept C(/27) 与剩余空间",
+		description: "192.168.1.0/24 考场草稿纸划位笔算：降序定 h → 8 位标尺划竖线 → 步长累加得 /25 /26 /27",
 		mnemonic:
-			"408 VLSM 铁律 · 必须按主机需求「从大到小」分配，切分子网互不重叠且满足 2^k 地址对齐",
+			"408 VLSM 草稿纸铁律 · 先按主机数从大到小定 h，再按 128·64·32·16·8·4·2·1 划竖线、步长顺次累加",
 	},
 	{
 		label: "03 路由聚合（超网求最长公共前缀）",
@@ -624,35 +624,101 @@ const CidrBitGrid: React.FC<{
 };
 
 // ============================================================================
-// SUB-VISUAL 2: VLSM ADDRESS-SPACE BAR & BINARY SPLIT TREE (CHAPTER 2)
+// SUB-VISUAL 2: VLSM ADDRESS-SPACE BAR & DRAFT-PAPER SCRATCHPAD (CHAPTER 2)
 // ============================================================================
+const BIT_WEIGHTS = [128, 64, 32, 16, 8, 4, 2, 1] as const;
+
+interface VlsmDraftRow {
+	step: string;
+	label: string;
+	formula: string;
+	fixedBits: ("0" | "1")[];
+	cidr: string;
+	stepCalc: string;
+	rangeText: string;
+	color: string;
+	bg: string;
+	border: string;
+	isFree?: boolean;
+}
+
+const VLSM_DRAFT_ROWS: VlsmDraftRow[] = [
+	{
+		step: "①",
+		label: "Dept A (100台)",
+		formula: "2⁷-2=126 ≥ 100 ⇒ h=7, /25, +128",
+		fixedBits: ["0"],
+		cidr: ".0/25",
+		stepCalc: "0 + 128 → .128",
+		rangeText: "可用 .1~.126 · 广播 .127",
+		color: THEME.indigo,
+		bg: THEME.indigoBg,
+		border: THEME.indigoBorder,
+	},
+	{
+		step: "②",
+		label: "Dept B (50台)",
+		formula: "2⁶-2=62 ≥ 50 ⇒ h=6, /26, +64",
+		fixedBits: ["1", "0"],
+		cidr: ".128/26",
+		stepCalc: "128 + 64 → .192",
+		rangeText: "可用 .129~.190 · 广播 .191",
+		color: THEME.sky,
+		bg: THEME.skyBg,
+		border: THEME.skyBorder,
+	},
+	{
+		step: "③",
+		label: "Dept C (25台)",
+		formula: "2⁵-2=30 ≥ 25 ⇒ h=5, /27, +32",
+		fixedBits: ["1", "1", "0"],
+		cidr: ".192/27",
+		stepCalc: "192 + 32 → .224",
+		rangeText: "可用 .193~.222 · 广播 .223",
+		color: THEME.emerald,
+		bg: THEME.emeraldBg,
+		border: THEME.emeraldBorder,
+	},
+	{
+		step: "余",
+		label: "剩余保留 (32 IP)",
+		formula: "32 个地址未分配，后续可继续拆分",
+		fixedBits: ["1", "1", "1"],
+		cidr: ".224/27",
+		stepCalc: "剩余 .224 ~ .255",
+		rangeText: "利用率 224/256 (87.5%)",
+		color: THEME.muted,
+		bg: THEME.surface,
+		border: THEME.borderStrong,
+		isFree: true,
+	},
+];
+
 const VlsmSplitVisualizer: React.FC<{
 	localFrame: number;
 	fps: number;
 }> = ({ localFrame, fps }) => {
-	// Staged reveal:
-	// 0..75: Root 192.168.1.0/24
-	// 75..155: Split 1 -> Dept A (.0/25) & Right half (.128/25)
-	// 155..235: Split 2 -> Dept B (.128/26) & Right quarter (.192/26)
-	// 235..390: Split 3 -> Dept C (.192/27) & Free (.224/27)
+	// Staged reveal on draft paper:
+	// 0..35: Ruler & sorting setup (100 -> 50 -> 25)
+	// 35..125: Row 1 -> Dept A (.0/25)
+	// 125..215: Row 2 -> Dept B (.128/26)
+	// 215..390: Row 3 -> Dept C (.192/27) & Remaining (.224/27)
 	const p1 = spring({
-		frame: localFrame - 65,
+		frame: localFrame - 35,
 		fps,
 		config: { damping: 16, stiffness: 120 },
 	});
 	const p2 = spring({
-		frame: localFrame - 150,
+		frame: localFrame - 125,
 		fps,
 		config: { damping: 16, stiffness: 120 },
 	});
 	const p3 = spring({
-		frame: localFrame - 230,
+		frame: localFrame - 215,
 		fps,
 		config: { damping: 16, stiffness: 120 },
 	});
-
-	const W = 728;
-	const H = 318;
+	const rowProgress = [p1, p2, p3, p3];
 
 	return (
 		<div style={{ display: "flex", flexDirection: "column", gap: 10, height: "100%" }}>
@@ -662,7 +728,7 @@ const VlsmSplitVisualizer: React.FC<{
 					background: "#FFFFFF",
 					border: `1px solid ${THEME.border}`,
 					borderRadius: 10,
-					padding: "10px 12px",
+					padding: "9px 12px",
 				}}
 			>
 				<div
@@ -683,7 +749,7 @@ const VlsmSplitVisualizer: React.FC<{
 
 				<div
 					style={{
-						height: 46,
+						height: 42,
 						borderRadius: 8,
 						background: THEME.surface,
 						border: `1px solid ${THEME.borderStrong}`,
@@ -836,424 +902,284 @@ const VlsmSplitVisualizer: React.FC<{
 					</div>
 				</div>
 
-				{/* Scale ticks */}
+				{/* Exact percentage-aligned scale ticks */}
 				<div
 					style={{
-						display: "flex",
-						justifyContent: "space-between",
-						marginTop: 4,
+						position: "relative",
+						height: 15,
+						marginTop: 3,
 						fontFamily: FONT_MONO,
 						fontSize: 10,
 						fontWeight: 700,
 						color: THEME.muted,
 					}}
 				>
-					<span>.0</span>
-					<span style={{ marginLeft: "44%" }}>.128</span>
-					<span style={{ marginLeft: "18%" }}>.192</span>
-					<span style={{ marginLeft: "6%" }}>.224</span>
-					<span>.255</span>
+					<span style={{ position: "absolute", left: "0%" }}>.0</span>
+					<span style={{ position: "absolute", left: "50%", transform: "translateX(-50%)" }}>
+						.128
+					</span>
+					<span style={{ position: "absolute", left: "75%", transform: "translateX(-50%)" }}>
+						.192
+					</span>
+					<span style={{ position: "absolute", left: "87.5%", transform: "translateX(-50%)" }}>
+						.224
+					</span>
+					<span style={{ position: "absolute", right: "0%" }}>.255</span>
 				</div>
 			</div>
 
-			{/* Bottom: Binary VLSM Split Tree SVG */}
+			{/* Bottom: 408 Draft-Paper VLSM Bit-Slicing Scratchpad */}
 			<div
 				style={{
 					flex: 1,
 					background: "#FFFFFF",
 					border: `1px solid ${THEME.border}`,
 					borderRadius: 10,
-					padding: "4px 8px",
+					padding: "10px 12px",
+					display: "flex",
+					flexDirection: "column",
+					gap: 7,
 				}}
 			>
-				<svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
-					{/* Root Node */}
-					<rect
-						x={254}
-						y={10}
-						width={220}
-						height={44}
-						rx={9}
-						fill={THEME.surface}
-						stroke={THEME.ink}
-						strokeWidth={1.6}
-					/>
-					<text
-						x={364}
-						y={29}
-						textAnchor="middle"
-						fontFamily={FONT_MONO}
-						fontSize={13}
-						fontWeight={800}
-						fill={THEME.ink}
+				{/* Draft-paper header */}
+				<div
+					style={{
+						display: "flex",
+						alignItems: "center",
+						justifyContent: "space-between",
+						paddingBottom: 6,
+						borderBottom: `1px dashed ${THEME.borderStrong}`,
+					}}
+				>
+					<span style={{ fontSize: 12, fontWeight: 800, color: THEME.ink }}>
+						考场草稿纸写法 · 写末字节 8 位位权 → 借位画竖线「|」→ 步长顺次累加
+					</span>
+					<span
+						style={{
+							fontFamily: FONT_MONO,
+							fontSize: 10.5,
+							fontWeight: 800,
+							color: THEME.indigo,
+							background: THEME.indigoBg,
+							border: `1px solid ${THEME.indigoBorder}`,
+							borderRadius: 6,
+							padding: "1px 7px",
+						}}
 					>
-						192.168.1.0/24
-					</text>
-					<text
-						x={364}
-						y={45}
-						textAnchor="middle"
-						fontFamily={FONT_SANS}
-						fontSize={10.5}
-						fontWeight={700}
-						fill={THEME.muted}
-					>
-						总地址块 256 IP（按 bit25 切分）
-					</text>
+						排序: 100 → 50 → 25
+					</span>
+				</div>
 
-					{/* Level 1 Branches */}
-					{p1 > 0.02 && (
-						<g opacity={p1}>
-							<path
-								d="M 310 54 L 170 96"
-								stroke={THEME.indigo}
-								strokeWidth={2}
-								fill="none"
-							/>
-							<path
-								d="M 418 54 L 510 96"
-								stroke={THEME.borderStrong}
-								strokeWidth={2}
-								fill="none"
-							/>
-							<text
-								x={216}
-								y={74}
-								fontFamily={FONT_MONO}
-								fontSize={10.5}
-								fontWeight={800}
-								fill={THEME.indigo}
+				{/* Column header + 8-bit weight ruler (128 64 32 16 8 4 2 1) */}
+				<div
+					style={{
+						display: "grid",
+						gridTemplateColumns: "188px 274px 1fr",
+						gap: 10,
+						alignItems: "center",
+						padding: "2px 6px",
+					}}
+				>
+					<span style={{ fontSize: 10.5, fontWeight: 800, color: THEME.muted }}>
+						① 定主机位 h 与步长 (2ʰ)
+					</span>
+					<div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+						{BIT_WEIGHTS.map((w, idx) => (
+							<div
+								key={w}
+								style={{
+									width: 30,
+									textAlign: "center",
+									fontFamily: FONT_MONO,
+									fontSize: 10,
+									fontWeight: 800,
+									color: idx < 3 ? THEME.indigo : THEME.muted,
+									background: idx < 3 ? THEME.indigoBg : THEME.surface,
+									borderRadius: 4,
+									padding: "1.5px 0",
+								}}
 							>
-								bit25 = 0
-							</text>
-							<text
-								x={476}
-								y={74}
-								fontFamily={FONT_MONO}
-								fontSize={10.5}
-								fontWeight={800}
-								fill={THEME.muted}
-							>
-								bit25 = 1
-							</text>
+								{w}
+							</div>
+						))}
+					</div>
+					<span style={{ fontSize: 10.5, fontWeight: 800, color: THEME.muted }}>
+						③ 步长累加 → 网络号 / 广播
+					</span>
+				</div>
 
-							{/* Dept A Leaf */}
-							<rect
-								x={62}
-								y={96}
-								width={216}
-								height={54}
-								rx={9}
-								fill={THEME.indigoBg}
-								stroke={THEME.indigo}
-								strokeWidth={2}
-							/>
-							<text
-								x={170}
-								y={116}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={13}
-								fontWeight={800}
-								fill={THEME.indigo}
+				{/* Staged draft-paper calculation rows */}
+				<div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+					{VLSM_DRAFT_ROWS.map((row, idx) => {
+						const prog = rowProgress[idx];
+						const ty = interpolate(prog, [0, 1], [8, 0]);
+						const cutIdx = row.fixedBits.length;
+						return (
+							<div
+								key={row.label}
+								style={{
+									display: "grid",
+									gridTemplateColumns: "188px 274px 1fr",
+									gap: 10,
+									alignItems: "center",
+									padding: row.isFree ? "6px 8px" : "7px 8px",
+									borderRadius: 8,
+									background: row.isFree ? THEME.surface : "#FFFFFF",
+									border: row.isFree
+										? `1.5px dashed ${row.border}`
+										: `1.5px solid ${row.border}`,
+									opacity: Math.max(0.08, prog),
+									transform: `translateY(${ty}px)`,
+								}}
 							>
-								Dept A: .0/25 (128 IP)
-							</text>
-							<text
-								x={170}
-								y={133}
-								textAnchor="middle"
-								fontFamily={FONT_SANS}
-								fontSize={10.5}
-								fontWeight={700}
-								fill={THEME.text}
-							>
-								需 100 台 ≤ 126 · 广播 .127
-							</text>
-							<text
-								x={170}
-								y={145}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={9.5}
-								fontWeight={700}
-								fill={THEME.indigo}
-							>
-								可用: .1 ~ .126
-							</text>
+								{/* Col 1: Dept & host-bit derivation */}
+								<div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+									<div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+										<span
+											style={{
+												display: "inline-flex",
+												alignItems: "center",
+												justifyContent: "center",
+												width: 17,
+												height: 17,
+												borderRadius: 5,
+												fontSize: 10,
+												fontWeight: 800,
+												background: row.bg,
+												color: row.color,
+												border: `1px solid ${row.border}`,
+											}}
+										>
+											{row.step}
+										</span>
+										<span
+											style={{
+												fontSize: 11.8,
+												fontWeight: 800,
+												color: row.isFree ? THEME.muted : THEME.ink,
+											}}
+										>
+											{row.label}
+										</span>
+									</div>
+									<span
+										style={{
+											fontFamily: FONT_MONO,
+											fontSize: 9.8,
+											fontWeight: 700,
+											color: row.isFree ? THEME.muted : row.color,
+										}}
+									>
+										{row.formula}
+									</span>
+								</div>
 
-							{/* Right Half Intermediate */}
-							<rect
-								x={418}
-								y={96}
-								width={184}
-								height={44}
-								rx={9}
-								fill={THEME.card}
-								stroke={THEME.borderStrong}
-								strokeWidth={1.5}
-							/>
-							<text
-								x={510}
-								y={115}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={12.5}
-								fontWeight={800}
-								fill={THEME.ink}
-							>
-								192.168.1.128/25
-							</text>
-							<text
-								x={510}
-								y={131}
-								textAnchor="middle"
-								fontFamily={FONT_SANS}
-								fontSize={10}
-								fontWeight={700}
-								fill={THEME.muted}
-							>
-								继续按 bit26 切分 (128 IP)
-							</text>
-						</g>
-					)}
+								{/* Col 2: 8-bit scratchpad slice with crisp vertical cut bar '|' */}
+								<div
+									style={{
+										display: "flex",
+										alignItems: "center",
+										gap: 4,
+										position: "relative",
+									}}
+								>
+									{BIT_WEIGHTS.map((w, bIdx) => {
+										const isFixed = bIdx < cutIdx;
+										const isNewBorrow = bIdx === cutIdx - 1;
+										const bitVal = isFixed ? row.fixedBits[bIdx] : "x";
+										return (
+											<React.Fragment key={w}>
+												<div
+													style={{
+														width: 30,
+														height: row.isFree ? 24 : 28,
+														borderRadius: 5,
+														display: "flex",
+														alignItems: "center",
+														justifyContent: "center",
+														fontFamily: FONT_MONO,
+														fontSize: 12.5,
+														fontWeight: 800,
+														background: isFixed
+															? isNewBorrow && !row.isFree
+																? row.bg
+																: "#F1F5F9"
+															: THEME.surface,
+														color: isFixed
+															? isNewBorrow && !row.isFree
+																? row.color
+																: THEME.ink
+															: THEME.muted,
+														border: isFixed
+															? `1.5px solid ${
+																	isNewBorrow && !row.isFree
+																		? row.color
+																		: THEME.borderStrong
+																}`
+															: `1px dashed ${THEME.borderStrong}`,
+													}}
+												>
+													{bitVal}
+												</div>
+												{bIdx === cutIdx - 1 && (
+													<div
+														style={{
+															width: 3,
+															height: row.isFree ? 28 : 34,
+															borderRadius: 2,
+															background: row.isFree ? THEME.muted : row.color,
+															margin: "0 -1px",
+															flexShrink: 0,
+														}}
+													/>
+												)}
+											</React.Fragment>
+										);
+									})}
+								</div>
 
-					{/* Level 2 Branches */}
-					{p2 > 0.02 && (
-						<g opacity={p2}>
-							<path
-								d="M 465 140 L 348 180"
-								stroke={THEME.sky}
-								strokeWidth={2}
-								fill="none"
-							/>
-							<path
-								d="M 555 140 L 605 180"
-								stroke={THEME.borderStrong}
-								strokeWidth={2}
-								fill="none"
-							/>
-							<text
-								x={382}
-								y={160}
-								fontFamily={FONT_MONO}
-								fontSize={10}
-								fontWeight={800}
-								fill={THEME.sky}
-							>
-								bit26 = 0
-							</text>
-							<text
-								x={586}
-								y={160}
-								fontFamily={FONT_MONO}
-								fontSize={10}
-								fontWeight={800}
-								fill={THEME.muted}
-							>
-								bit26 = 1
-							</text>
-
-							{/* Dept B Leaf */}
-							<rect
-								x={236}
-								y={180}
-								width={216}
-								height={54}
-								rx={9}
-								fill={THEME.skyBg}
-								stroke={THEME.sky}
-								strokeWidth={2}
-							/>
-							<text
-								x={344}
-								y={200}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={13}
-								fontWeight={800}
-								fill={THEME.sky}
-							>
-								Dept B: .128/26 (64 IP)
-							</text>
-							<text
-								x={344}
-								y={216}
-								textAnchor="middle"
-								fontFamily={FONT_SANS}
-								fontSize={10.5}
-								fontWeight={700}
-								fill={THEME.text}
-							>
-								需 50 台 ≤ 62 · 广播 .191
-							</text>
-							<text
-								x={344}
-								y={229}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={9.5}
-								fontWeight={700}
-								fill={THEME.sky}
-							>
-								可用: .129 ~ .190
-							</text>
-
-							{/* Right Quarter Intermediate */}
-							<rect
-								x={522}
-								y={180}
-								width={168}
-								height={44}
-								rx={9}
-								fill={THEME.card}
-								stroke={THEME.borderStrong}
-								strokeWidth={1.5}
-							/>
-							<text
-								x={606}
-								y={199}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={12}
-								fontWeight={800}
-								fill={THEME.ink}
-							>
-								192.168.1.192/26
-							</text>
-							<text
-								x={606}
-								y={215}
-								textAnchor="middle"
-								fontFamily={FONT_SANS}
-								fontSize={10}
-								fontWeight={700}
-								fill={THEME.muted}
-							>
-								按 bit27 切分 (64 IP)
-							</text>
-						</g>
-					)}
-
-					{/* Level 3 Branches */}
-					{p3 > 0.02 && (
-						<g opacity={p3}>
-							<path
-								d="M 565 224 L 462 256"
-								stroke={THEME.emerald}
-								strokeWidth={2}
-								fill="none"
-							/>
-							<path
-								d="M 642 224 L 642 256"
-								stroke={THEME.borderStrong}
-								strokeWidth={2}
-								strokeDasharray="4 3"
-								fill="none"
-							/>
-							<text
-								x={482}
-								y={242}
-								fontFamily={FONT_MONO}
-								fontSize={10}
-								fontWeight={800}
-								fill={THEME.emerald}
-							>
-								bit27=0
-							</text>
-							<text
-								x={650}
-								y={242}
-								fontFamily={FONT_MONO}
-								fontSize={10}
-								fontWeight={800}
-								fill={THEME.muted}
-							>
-								bit27=1
-							</text>
-
-							{/* Dept C Leaf */}
-							<rect
-								x={348}
-								y={256}
-								width={216}
-								height={54}
-								rx={9}
-								fill={THEME.emeraldBg}
-								stroke={THEME.emerald}
-								strokeWidth={2}
-							/>
-							<text
-								x={456}
-								y={276}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={12.5}
-								fontWeight={800}
-								fill={THEME.emerald}
-							>
-								Dept C: .192/27 (32 IP)
-							</text>
-							<text
-								x={456}
-								y={292}
-								textAnchor="middle"
-								fontFamily={FONT_SANS}
-								fontSize={10.5}
-								fontWeight={700}
-								fill={THEME.text}
-							>
-								需 25 台 ≤ 30 · 广播 .223
-							</text>
-							<text
-								x={456}
-								y={305}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={9.5}
-								fontWeight={700}
-								fill={THEME.emerald}
-							>
-								可用: .193 ~ .222
-							</text>
-
-							{/* Remaining Free Leaf */}
-							<rect
-								x={576}
-								y={256}
-								width={140}
-								height={54}
-								rx={9}
-								fill={THEME.surface}
-								stroke={THEME.borderStrong}
-								strokeWidth={1.5}
-								strokeDasharray="4 3"
-							/>
-							<text
-								x={646}
-								y={278}
-								textAnchor="middle"
-								fontFamily={FONT_MONO}
-								fontSize={11.5}
-								fontWeight={800}
-								fill={THEME.muted}
-							>
-								剩余 .224/27
-							</text>
-							<text
-								x={646}
-								y={296}
-								textAnchor="middle"
-								fontFamily={FONT_SANS}
-								fontSize={10}
-								fontWeight={700}
-								fill={THEME.muted}
-							>
-								保留 32 IP (.224~.255)
-							</text>
-						</g>
-					)}
-				</svg>
+								{/* Col 3: Step accumulation & range */}
+								<div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+									<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+										<span
+											style={{
+												fontFamily: FONT_MONO,
+												fontSize: 12.5,
+												fontWeight: 800,
+												color: row.color,
+												background: row.bg,
+												padding: "0.5px 6px",
+												borderRadius: 5,
+											}}
+										>
+											{row.cidr}
+										</span>
+										<span
+											style={{
+												fontFamily: FONT_MONO,
+												fontSize: 10.2,
+												fontWeight: 700,
+												color: THEME.ink,
+											}}
+										>
+											{row.stepCalc}
+										</span>
+									</div>
+									<span
+										style={{
+											fontFamily: FONT_MONO,
+											fontSize: 9.8,
+											fontWeight: 600,
+											color: THEME.muted,
+										}}
+									>
+										{row.rangeText}
+									</span>
+								</div>
+							</div>
+						);
+					})}
+				</div>
 			</div>
 		</div>
 	);
@@ -2000,7 +1926,7 @@ export const CnCidrRoutingLesson: React.FC<CnCidrRoutingLessonProps> = ({
 		leftBadgeColor = THEME.indigo;
 		leftBadgeBg = THEME.indigoBg;
 	} else if (chapterIdx === 1) {
-		leftTitle = "VLSM 变长子网地址空间条与二进制切分树";
+		leftTitle = "VLSM 变长子网地址空间条与草稿纸划位笔算";
 		leftBadge = "192.168.1.0/24 → 3 部门";
 		leftBadgeColor = THEME.sky;
 		leftBadgeBg = THEME.skyBg;
@@ -2547,7 +2473,7 @@ export const CnCidrRoutingLesson: React.FC<CnCidrRoutingLessonProps> = ({
 									<code style={{ fontFamily: FONT_MONO }}>2^k - 2 ≥ 主机数</code>
 									（128→/25, 64→/26, 32→/27）。
 									<br />
-									3. <strong>二进制树逐级切分</strong>：保证起始地址是块大小的整数倍（0, 128, 192）。
+									3. <strong>草稿纸划竖线累加</strong>：末字节写 8 位位权（128~1），左边借位画竖线「|」、右边全 0 得网络号，步长顺次累加（0→128→192→224）。
 								</div>
 								<div
 									style={{
