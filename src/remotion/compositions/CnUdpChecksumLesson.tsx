@@ -228,38 +228,49 @@ function Badge({
 	);
 }
 
+const SCRATCH_PAPER_STYLE: React.CSSProperties = {
+	backgroundColor: "#FFFDF9",
+	backgroundImage:
+		"linear-gradient(to right, rgba(148, 163, 184, 0.09) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.09) 1px, transparent 1px)",
+	backgroundSize: "24px 24px",
+};
+
 /**
- * Renders a 16-bit binary word in 4 crisp nibble groups (e.g., 1001 1001 0001 0011)
- * with optional per-bit or per-nibble highlighting.
+ * Renders a 16-bit binary word as crisp, bare, aligned monospaced typography
+ * in 4 nibble groups (e.g., 1001  1001  0001  0011) with zero per-bit boxes.
  */
 function BitRow16({
 	bits,
 	accent,
-	accentBg,
 	highlightIndices,
 	highlightColor = C.rose,
-	highlightBg = C.roseBg,
+	underlineHighlight = false,
 	dimIndices,
 	revealedNibbles = 4, // 0..4 from right to left (0=none, 1=LSB nibble, 4=all)
-	cellW = 28,
+	cellW = 26,
 	cellH = 34,
-	fontSize = 18,
+	bitGap = 2,
+	nibbleGap = 20,
+	fontSize = 24,
+	fontWeight = 800,
 }: {
 	bits: string;
 	accent: string;
-	accentBg: string;
 	highlightIndices?: Set<number>;
 	highlightColor?: string;
-	highlightBg?: string;
+	underlineHighlight?: boolean;
 	dimIndices?: Set<number>;
 	revealedNibbles?: number;
 	cellW?: number;
 	cellH?: number;
+	bitGap?: number;
+	nibbleGap?: number;
 	fontSize?: number;
+	fontWeight?: number;
 }) {
 	const nibbles = [0, 1, 2, 3];
 	return (
-		<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+		<div style={{ display: "flex", alignItems: "center", gap: nibbleGap }}>
 			{nibbles.map((nIdx) => {
 				// nIdx: 0 = MSB (bits 0..3), 3 = LSB (bits 12..15)
 				// revealedNibbles counts from LSB (nIdx 3 first)
@@ -270,7 +281,7 @@ function BitRow16({
 						key={nIdx}
 						style={{
 							display: "flex",
-							gap: 3,
+							gap: bitGap,
 							opacity: isVisible ? 1 : 0.08,
 							transform: isVisible ? "translateY(0px)" : "translateY(4px)",
 						}}
@@ -283,39 +294,32 @@ function BitRow16({
 							const fg = isHL
 								? highlightColor
 								: isDim
-									? C.textMuted
+									? "#CBD5E1"
 									: accent;
-							const bg = isHL
-								? highlightBg
-								: isDim
-									? C.cardAlt
-									: accentBg;
-							const bd = isHL
-								? highlightColor
-								: isDim
-									? C.border
-									: `${accent}55`;
 							return (
-								<div
+								<span
 									key={bitIdx}
 									style={{
 										width: cellW,
 										height: cellH,
-										borderRadius: 6,
-										background: bg,
-										border: `1.5px solid ${bd}`,
-										display: "flex",
+										display: "inline-flex",
 										alignItems: "center",
 										justifyContent: "center",
 										fontFamily: FONT_MONO,
 										fontSize,
-										fontWeight: 800,
+										fontWeight: isHL ? 900 : isDim ? 500 : fontWeight,
 										color: fg,
+										lineHeight: 1,
+										fontVariantNumeric: "tabular-nums",
+										borderBottom:
+											isHL && underlineHighlight
+												? `2.5px solid ${highlightColor}`
+												: "2.5px solid transparent",
 										boxSizing: "border-box",
 									}}
 								>
 									{ch}
-								</div>
+								</span>
 							);
 						})}
 					</div>
@@ -1031,11 +1035,12 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 	});
 
 	// Quadratic Bezier point for traveling carry orb:
-	// Start near left MSB carry badge (x=118, y=14), dip below to control (x=420, y=72), land on LSB bit 0 (x=664, y=18)
+	// Label col = 140px (MSB circle right-aligned, center x=123), gap = 16px,
+	// BitRow16 = 4*(4*26+3*2) + 3*20 = 500px (x=156..656, LSB center x=643)
 	const t = arcProgress;
-	const p0 = { x: 112, y: 12 };
-	const p1 = { x: 390, y: 74 };
-	const p2 = { x: 656, y: 18 };
+	const p0 = { x: 123, y: 10 };
+	const p1 = { x: 383, y: 72 };
+	const p2 = { x: 643, y: 18 };
 	const orbX = (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * p1.x + t * t * p2.x;
 	const orbY = (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * p1.y + t * t * p2.y;
 
@@ -1062,11 +1067,11 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 				boxSizing: "border-box",
 			}}
 		>
-			{/* LEFT: 16-bit Binary Addition & Wrap-Around Workbench */}
+			{/* LEFT: 16-bit Binary Addition & Wrap-Around Workbench (Scratch-Paper Arithmetic) */}
 			<div
 				style={{
 					flex: 1.55,
-					background: C.card,
+					...SCRATCH_PAPER_STYLE,
 					border: `1.5px solid ${C.border}`,
 					borderRadius: 14,
 					padding: "14px 18px",
@@ -1104,13 +1109,13 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 					/>
 				</div>
 
-				{/* Bit Column Headers */}
+				{/* Bit Column Headers (pixel-aligned with 140px label + 16px gap + 4×110px nibbles @ 20px gap) */}
 				<div
 					style={{
 						display: "flex",
 						alignItems: "center",
-						paddingLeft: 136,
-						gap: 10,
+						paddingLeft: 156,
+						gap: 20,
 						fontFamily: FONT_MONO,
 						fontSize: 10.5,
 						fontWeight: 700,
@@ -1123,7 +1128,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 							<div
 								key={lbl}
 								style={{
-									width: 28 * 4 + 9,
+									width: 26 * 4 + 2 * 3,
 									textAlign: "center",
 								}}
 							>
@@ -1149,14 +1154,14 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 						style={{
 							display: "flex",
 							alignItems: "center",
-							gap: 12,
+							gap: 16,
 							opacity: clamp01(w1In),
 							transform: `translateX(${(1 - clamp01(w1In)) * -14}px)`,
 						}}
 					>
 						<div
 							style={{
-								width: 124,
+								width: 140,
 								textAlign: "right",
 								flexShrink: 0,
 							}}
@@ -1181,7 +1186,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 								0x9913
 							</div>
 						</div>
-						<BitRow16 bits={BITS.w1} accent={C.indigoDark} accentBg={C.indigoBg} />
+						<BitRow16 bits={BITS.w1} accent={C.indigoDark} />
 					</div>
 
 					{/* Row 2: + Word 2 */}
@@ -1189,14 +1194,14 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 						style={{
 							display: "flex",
 							alignItems: "center",
-							gap: 12,
+							gap: 16,
 							opacity: clamp01(w2In),
 							transform: `translateX(${(1 - clamp01(w2In)) * -14}px)`,
 						}}
 					>
 						<div
 							style={{
-								width: 124,
+								width: 140,
 								textAlign: "right",
 								flexShrink: 0,
 								display: "flex",
@@ -1237,35 +1242,33 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 								</div>
 							</div>
 						</div>
-						<BitRow16 bits={BITS.w2} accent={C.skyDark} accentBg={C.skyBg} />
+						<BitRow16 bits={BITS.w2} accent={C.skyDark} />
 					</div>
 
-					{/* Divider Line */}
+					{/* Horizontal Addition Bar */}
 					<div
 						style={{
-							marginLeft: 76,
-							width: 618,
-							height: 2,
-							background: C.borderStrong,
-							borderRadius: 2,
+							marginLeft: 104,
+							width: 552,
+							borderBottom: "1.5px solid #334155",
 						}}
 					/>
 
-					{/* Row 3: Raw 17-bit Sum (MSB Carry 1 in Rose + 0x2221) */}
+					{/* Row 3: Raw 17-bit Sum (MSB Carry 1 in Rose circle + 0x2221) */}
 					<div
 						style={{
 							display: "flex",
 							alignItems: "center",
-							gap: 12,
+							gap: 16,
 						}}
 					>
 						<div
 							style={{
-								width: 124,
+								width: 140,
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "flex-end",
-								gap: 8,
+								gap: 10,
 								flexShrink: 0,
 							}}
 						>
@@ -1291,23 +1294,24 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 								</div>
 							</div>
 
-							{/* MSB Overflow Carry Bit (1) */}
+							{/* MSB Overflow Carry Bit (1) — subtle circular highlight ONLY on overflow carry */}
 							<div
 								style={{
 									width: 34,
-									height: 36,
-									borderRadius: 8,
-									background: C.rose,
-									color: "#FFFFFF",
+									height: 34,
+									borderRadius: "50%",
+									background: C.roseBg,
+									border: `2px solid ${C.rose}`,
+									color: C.rose,
 									fontFamily: FONT_MONO,
-									fontSize: 20,
+									fontSize: 22,
 									fontWeight: 900,
 									display: "flex",
 									alignItems: "center",
 									justifyContent: "center",
 									opacity: clamp01(msbCarryIn),
 									transform: `scale(${0.6 + 0.4 * clamp01(msbCarryIn)})`,
-									boxShadow: `0 0 0 4px ${C.roseBg}`,
+									boxSizing: "border-box",
 								}}
 							>
 								1
@@ -1317,7 +1321,6 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 						<BitRow16
 							bits={BITS.rawSum}
 							accent={C.textPrimary}
-							accentBg="#FFFFFF"
 							revealedNibbles={revealedNibbles}
 						/>
 					</div>
@@ -1351,7 +1354,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 							</defs>
 							{/* Dashed guide */}
 							<path
-								d="M 112 12 Q 390 74 656 18"
+								d="M 123 10 Q 383 72 643 18"
 								fill="none"
 								stroke={`${C.rose}35`}
 								strokeWidth="2.5"
@@ -1359,7 +1362,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 							/>
 							{/* Animated solid arc */}
 							<path
-								d="M 112 12 Q 390 74 656 18"
+								d="M 123 10 Q 383 72 643 18"
 								fill="none"
 								stroke={C.rose}
 								strokeWidth="3.5"
@@ -1373,7 +1376,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 							{arcProgress > 0.2 && (
 								<g opacity={clamp01((arcProgress - 0.2) * 2.5)}>
 									<rect
-										x="292"
+										x="285"
 										y="28"
 										width="196"
 										height="24"
@@ -1383,7 +1386,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 										strokeWidth="1.5"
 									/>
 									<text
-										x="390"
+										x="383"
 										y="44"
 										textAnchor="middle"
 										fontSize="12"
@@ -1419,14 +1422,14 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 						style={{
 							display: "flex",
 							alignItems: "center",
-							gap: 12,
+							gap: 16,
 							opacity: clamp01(plusOneIn),
 							transform: `translateY(${(1 - clamp01(plusOneIn)) * 10}px)`,
 						}}
 					>
 						<div
 							style={{
-								width: 124,
+								width: 140,
 								textAlign: "right",
 								flexShrink: 0,
 								display: "flex",
@@ -1470,22 +1473,18 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 						<BitRow16
 							bits={BITS.carryOne}
 							accent={C.textMuted}
-							accentBg={C.cardAlt}
 							highlightIndices={plusOneLsb}
 							highlightColor={C.rose}
-							highlightBg={C.roseBg}
 							dimIndices={new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])}
 						/>
 					</div>
 
-					{/* Divider Line 2 */}
+					{/* Horizontal Addition Bar 2 */}
 					<div
 						style={{
-							marginLeft: 76,
-							width: 618,
-							height: 2,
-							background: C.amber,
-							borderRadius: 2,
+							marginLeft: 104,
+							width: 552,
+							borderBottom: "1.5px solid #334155",
 							opacity: clamp01(wrappedIn),
 						}}
 					/>
@@ -1495,14 +1494,14 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 						style={{
 							display: "flex",
 							alignItems: "center",
-							gap: 12,
+							gap: 16,
 							opacity: clamp01(wrappedIn),
 							transform: `translateY(${(1 - clamp01(wrappedIn)) * 10}px)`,
 						}}
 					>
 						<div
 							style={{
-								width: 124,
+								width: 140,
 								textAlign: "right",
 								flexShrink: 0,
 							}}
@@ -1511,7 +1510,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 								style={{
 									fontSize: 13,
 									fontWeight: 900,
-									color: C.amberDark,
+									color: C.textPrimary,
 								}}
 							>
 								反码部分和
@@ -1521,7 +1520,7 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 									fontSize: 12,
 									fontWeight: 800,
 									fontFamily: FONT_MONO,
-									color: C.amber,
+									color: C.amberDark,
 								}}
 							>
 								0x2222
@@ -1529,11 +1528,10 @@ function Chapter02WrapAround({ localFrame }: { localFrame: number }) {
 						</div>
 						<BitRow16
 							bits={BITS.wrapped}
-							accent={C.amberDark}
-							accentBg={C.amberBg}
+							accent={C.textPrimary}
 							highlightIndices={changedLsb}
-							highlightColor={C.emeraldDark}
-							highlightBg={C.emeraldBg}
+							highlightColor={C.emerald}
+							underlineHighlight
 						/>
 					</div>
 				</div>
@@ -1758,11 +1756,11 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 				boxSizing: "border-box",
 			}}
 		>
-			{/* LEFT: Add Word 3 + Bit-by-Bit Inversion */}
+			{/* LEFT: Add Word 3 + Bit-by-Bit Inversion (Scratch-Paper Arithmetic) */}
 			<div
 				style={{
 					flex: 1.5,
-					background: C.card,
+					...SCRATCH_PAPER_STYLE,
 					border: `1.5px solid ${C.border}`,
 					borderRadius: 14,
 					padding: "15px 18px",
@@ -1785,6 +1783,8 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "space-between",
+							paddingBottom: 6,
+							borderBottom: `1px solid ${C.border}`,
 						}}
 					>
 						<span
@@ -1804,10 +1804,36 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 						/>
 					</div>
 
+					{/* Nibble Column Headers (aligned with 124px label + 16px gap + 4×110px nibbles @ 20px gap) */}
+					<div
+						style={{
+							display: "flex",
+							alignItems: "center",
+							paddingLeft: 140,
+							gap: 20,
+							fontFamily: FONT_MONO,
+							fontSize: 10.5,
+							fontWeight: 700,
+							color: C.textMuted,
+						}}
+					>
+						{["Bit 15..12", "Bit 11..8", "Bit 7..4", "Bit 3..0"].map((lbl) => (
+							<div
+								key={lbl}
+								style={{
+									width: 26 * 4 + 2 * 3,
+									textAlign: "center",
+								}}
+							>
+								{lbl}
+							</div>
+						))}
+					</div>
+
 					{/* Partial Sum 0x2222 */}
-					<div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-						<div style={{ width: 118, textAlign: "right", flexShrink: 0 }}>
-							<div style={{ fontSize: 12.5, fontWeight: 800, color: C.amberDark }}>
+					<div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+						<div style={{ width: 124, textAlign: "right", flexShrink: 0 }}>
+							<div style={{ fontSize: 12.5, fontWeight: 800, color: C.textSecondary }}>
 								前两字回卷和
 							</div>
 							<div
@@ -1815,24 +1841,20 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 									fontSize: 11.5,
 									fontWeight: 700,
 									fontFamily: FONT_MONO,
-									color: C.amber,
+									color: C.amberDark,
 								}}
 							>
 								0x2222
 							</div>
 						</div>
-						<BitRow16
-							bits={BITS.wrapped}
-							accent={C.amberDark}
-							accentBg={C.amberBg}
-						/>
+						<BitRow16 bits={BITS.wrapped} accent={C.textPrimary} />
 					</div>
 
 					{/* + Word 3 0x6666 */}
-					<div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+					<div style={{ display: "flex", alignItems: "center", gap: 16 }}>
 						<div
 							style={{
-								width: 118,
+								width: 124,
 								textAlign: "right",
 								flexShrink: 0,
 								display: "flex",
@@ -1873,19 +1895,15 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 								</div>
 							</div>
 						</div>
-						<BitRow16
-							bits={BITS.w3}
-							accent={C.indigoDark}
-							accentBg={C.indigoBg}
-						/>
+						<BitRow16 bits={BITS.w3} accent={C.indigoDark} />
 					</div>
 
+					{/* Horizontal Addition Bar */}
 					<div
 						style={{
-							marginLeft: 130,
-							width: 550,
-							height: 2,
-							background: C.borderStrong,
+							marginLeft: 140,
+							width: 500,
+							borderBottom: "1.5px solid #334155",
 						}}
 					/>
 
@@ -1894,12 +1912,12 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 						style={{
 							display: "flex",
 							alignItems: "center",
-							gap: 12,
+							gap: 16,
 							opacity: clamp01(sumIn),
 							transform: `translateY(${(1 - clamp01(sumIn)) * 8}px)`,
 						}}
 					>
-						<div style={{ width: 118, textAlign: "right", flexShrink: 0 }}>
+						<div style={{ width: 124, textAlign: "right", flexShrink: 0 }}>
 							<div style={{ fontSize: 13, fontWeight: 900, color: C.skyDark }}>
 								最终累加和
 							</div>
@@ -1914,7 +1932,7 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 								0x8888
 							</div>
 						</div>
-						<BitRow16 bits={BITS.sum3} accent={C.skyDark} accentBg={C.skyBg} />
+						<BitRow16 bits={BITS.sum3} accent={C.skyDark} />
 					</div>
 				</div>
 
@@ -1958,15 +1976,15 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 					</span>
 				</div>
 
-				{/* Step 2: Animated Bit-by-Bit Inversion Output Row */}
+				{/* Step 2: Animated Bit-by-Bit Inversion Output Row (bare monospace digits) */}
 				<div
 					style={{
 						display: "flex",
 						alignItems: "center",
-						gap: 12,
+						gap: 16,
 					}}
 				>
-					<div style={{ width: 118, textAlign: "right", flexShrink: 0 }}>
+					<div style={{ width: 124, textAlign: "right", flexShrink: 0 }}>
 						<div
 							style={{
 								fontSize: 13.5,
@@ -1988,10 +2006,10 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 						</div>
 					</div>
 
-					{/* Animated Flipping 16 Bits */}
-					<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+					{/* Animated Flipping 16 Bits — bare aligned monospace typography */}
+					<div style={{ display: "flex", alignItems: "center", gap: 20 }}>
 						{[0, 1, 2, 3].map((nIdx) => (
-							<div key={nIdx} style={{ display: "flex", gap: 3 }}>
+							<div key={nIdx} style={{ display: "flex", gap: 2 }}>
 								{[0, 1, 2, 3].map((bOff) => {
 									const idx = nIdx * 4 + bOff;
 									const flipped = invertWave > idx;
@@ -2004,29 +2022,27 @@ function Chapter03AccumulateAndInvert({ localFrame }: { localFrame: number }) {
 											: (localFlip - 0.5) * 2;
 									const showInv = localFlip >= 0.5;
 									return (
-										<div
+										<span
 											key={idx}
 											style={{
-												width: 28,
-												height: 38,
-												borderRadius: 6,
-												background: showInv ? C.emeraldBg : C.skyBg,
-												border: `2px solid ${showInv ? C.emerald : C.sky}`,
-												display: "flex",
+												width: 26,
+												height: 36,
+												display: "inline-flex",
 												alignItems: "center",
 												justifyContent: "center",
 												fontFamily: FONT_MONO,
-												fontSize: 19,
+												fontSize: 25,
 												fontWeight: 900,
-												color: showInv ? C.emeraldDark : C.skyDark,
+												color: showInv ? C.emerald : C.skyDark,
+												lineHeight: 1,
+												fontVariantNumeric: "tabular-nums",
 												transform: flipped
 													? `scaleY(${Math.max(0.15, scaleY)})`
 													: "scaleY(1)",
-												boxSizing: "border-box",
 											}}
 										>
 											{showInv ? invCh : origCh}
-										</div>
+										</span>
 									);
 								})}
 							</div>
@@ -2416,7 +2432,7 @@ function Chapter04ReceiverCheck({ localFrame }: { localFrame: number }) {
 						</div>
 					</div>
 
-					{/* 16-bit All 1s Display */}
+					{/* 16-bit All 1s Display (bare monospace on subtle scratch-paper strip) */}
 					<div
 						style={{
 							display: "flex",
@@ -2427,14 +2443,47 @@ function Chapter04ReceiverCheck({ localFrame }: { localFrame: number }) {
 							transform: `scale(${0.94 + 0.06 * clamp01(okResultIn)})`,
 						}}
 					>
-						<BitRow16
-							bits={BITS.allOnes}
-							accent={C.emeraldDark}
-							accentBg={C.emeraldBg}
-							cellW={26}
-							cellH={34}
-							fontSize={18}
-						/>
+						<div
+							style={{
+								width: "100%",
+								...SCRATCH_PAPER_STYLE,
+								border: `1px solid ${C.border}`,
+								borderRadius: 10,
+								padding: "8px 12px",
+								display: "flex",
+								flexDirection: "column",
+								alignItems: "center",
+								gap: 4,
+								boxSizing: "border-box",
+							}}
+						>
+							<div
+								style={{
+									display: "flex",
+									gap: 18,
+									fontFamily: FONT_MONO,
+									fontSize: 10,
+									fontWeight: 700,
+									color: C.textMuted,
+								}}
+							>
+								{["Bit 15..12", "Bit 11..8", "Bit 7..4", "Bit 3..0"].map((lbl) => (
+									<div key={lbl} style={{ width: 24 * 4 + 2 * 3, textAlign: "center" }}>
+										{lbl}
+									</div>
+								))}
+							</div>
+							<BitRow16
+								bits={BITS.allOnes}
+								accent={C.emerald}
+								cellW={24}
+								cellH={32}
+								bitGap={2}
+								nibbleGap={18}
+								fontSize={24}
+								fontWeight={900}
+							/>
+						</div>
 						<div
 							style={{
 								width: "100%",
@@ -2535,7 +2584,7 @@ function Chapter04ReceiverCheck({ localFrame }: { localFrame: number }) {
 						</div>
 					</div>
 
-					{/* 16-bit Non-All-1s Display */}
+					{/* 16-bit Non-All-1s Display (bare monospace on subtle scratch-paper strip) */}
 					<div
 						style={{
 							display: "flex",
@@ -2546,17 +2595,50 @@ function Chapter04ReceiverCheck({ localFrame }: { localFrame: number }) {
 							transform: `scale(${0.94 + 0.06 * clamp01(errResultIn)})`,
 						}}
 					>
-						<BitRow16
-							bits={BITS.rxErr}
-							accent={C.textPrimary}
-							accentBg="#FFFFFF"
-							highlightIndices={flippedBitIdx}
-							highlightColor="#FFFFFF"
-							highlightBg={C.rose}
-							cellW={26}
-							cellH={34}
-							fontSize={18}
-						/>
+						<div
+							style={{
+								width: "100%",
+								...SCRATCH_PAPER_STYLE,
+								border: `1px solid ${C.border}`,
+								borderRadius: 10,
+								padding: "8px 12px",
+								display: "flex",
+								flexDirection: "column",
+								alignItems: "center",
+								gap: 4,
+								boxSizing: "border-box",
+							}}
+						>
+							<div
+								style={{
+									display: "flex",
+									gap: 18,
+									fontFamily: FONT_MONO,
+									fontSize: 10,
+									fontWeight: 700,
+									color: C.textMuted,
+								}}
+							>
+								{["Bit 15..12", "Bit 11..8", "Bit 7..4", "Bit 3..0"].map((lbl) => (
+									<div key={lbl} style={{ width: 24 * 4 + 2 * 3, textAlign: "center" }}>
+										{lbl}
+									</div>
+								))}
+							</div>
+							<BitRow16
+								bits={BITS.rxErr}
+								accent={C.textPrimary}
+								highlightIndices={flippedBitIdx}
+								highlightColor={C.rose}
+								underlineHighlight
+								cellW={24}
+								cellH={32}
+								bitGap={2}
+								nibbleGap={18}
+								fontSize={24}
+								fontWeight={800}
+							/>
+						</div>
 						<div
 							style={{
 								width: "100%",

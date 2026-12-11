@@ -192,12 +192,54 @@ const Register32: React.FC<Register32Props> = ({
 	badgeLabel,
 	hexLabel,
 }) => {
-	const cellW = compact ? 31 : 34;
-	const cellH = compact ? 30 : 36;
-	const fontSize = compact ? 13 : 15;
+	const charW = compact ? 26 : 29;
+	const fontSize = compact ? 16 : 19;
+	const groupGap = compact ? 8 : 10;
+
+	const sections: Array<{
+		key: "S" | "E" | "M";
+		start: number;
+		end: number;
+		bg: string;
+		accent: string;
+		dark: string;
+		startBitIdx: number;
+		endBitIdx: number;
+	}> = [
+		{
+			key: "S",
+			start: 0,
+			end: 1,
+			bg: C.roseBg,
+			accent: C.rose,
+			dark: C.roseDark,
+			startBitIdx: 31,
+			endBitIdx: 31,
+		},
+		{
+			key: "E",
+			start: 1,
+			end: 9,
+			bg: C.indigoBg,
+			accent: C.indigo,
+			dark: C.indigoDark,
+			startBitIdx: 30,
+			endBitIdx: 23,
+		},
+		{
+			key: "M",
+			start: 9,
+			end: 32,
+			bg: C.skyBg,
+			accent: C.sky,
+			dark: C.skyDark,
+			startBitIdx: 22,
+			endBitIdx: 0,
+		},
+	];
 
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+		<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
 			{(badgeLabel || hexLabel) && (
 				<div
 					style={{
@@ -274,96 +316,96 @@ const Register32: React.FC<Register32Props> = ({
 				</div>
 			)}
 
+			{/* 3 Semantic Field Regions (S | E | M) with bare monospaced bits */}
 			<div
 				style={{
 					display: "flex",
-					alignItems: "center",
+					alignItems: "flex-start",
 					justifyContent: "center",
-					gap: 2,
+					gap: 10,
 				}}
 			>
-				{bits.map((b, i) => {
-					const bitIndex = 31 - i;
-					const sec = i === 0 ? "S" : i <= 8 ? "E" : "M";
-					const isRevealed = i < revealCount;
+				{sections.map((sec) => {
 					const isActive =
-						highlightSection === "all" || highlightSection === sec;
-
-					let bg: string = C.card;
-					let borderCol: string = C.border;
-					let txtCol: string = C.textMuted;
-
-					if (isRevealed) {
-						if (sec === "S") {
-							bg = isActive ? C.roseBg : C.card;
-							borderCol = isActive ? C.rose : C.border;
-							txtCol = isActive ? C.roseDark : C.textMuted;
-						} else if (sec === "E") {
-							bg = isActive ? C.indigoBg : C.card;
-							borderCol = isActive ? C.indigo : C.border;
-							txtCol = isActive ? C.indigoDark : C.textMuted;
-						} else {
-							bg = isActive ? C.skyBg : C.card;
-							borderCol = isActive ? C.sky : C.border;
-							txtCol = isActive ? C.skyDark : C.textMuted;
-						}
-					}
-
-					const extraGap =
-						showNibbleDividers && i > 0 && i % 4 === 0
-							? 6
-							: i === 1 || i === 9
-								? 6
-								: 0;
+						highlightSection === "all" || highlightSection === sec.key;
+					const slice = bits.slice(sec.start, sec.end);
 
 					return (
 						<div
-							key={bitIndex}
+							key={sec.key}
 							style={{
-								marginLeft: extraGap,
 								display: "flex",
 								flexDirection: "column",
-								alignItems: "center",
-								gap: 2,
+								gap: 3,
+								opacity: isActive ? 1 : 0.45,
 							}}
 						>
 							<div
 								style={{
-									width: cellW,
-									height: cellH,
-									borderRadius: 5,
-									backgroundColor: bg,
-									border: `1.5px solid ${borderCol}`,
 									display: "flex",
 									alignItems: "center",
-									justifyContent: "center",
-									fontFamily: FONT_MONO,
-									fontSize,
-									fontWeight: 800,
-									color: txtCol,
-									opacity: isActive ? 1 : 0.45,
+									padding: compact ? "5px 10px" : "7px 12px",
+									borderRadius: 8,
+									backgroundColor: isActive ? sec.bg : C.cardAlt,
+									border: `1.5px solid ${isActive ? sec.accent : C.border}`,
 									boxSizing: "border-box",
 								}}
 							>
-								{isRevealed ? b : "·"}
+								{slice.map((b, localIdx) => {
+									const globalIdx = sec.start + localIdx;
+									const isRevealed = globalIdx < revealCount;
+									const addGroupGap =
+										localIdx > 0 &&
+										(showNibbleDividers
+											? globalIdx % 4 === 0
+											: sec.key === "E"
+												? localIdx === 4
+												: globalIdx % 4 === 0);
+
+									return (
+										<span
+											key={globalIdx}
+											style={{
+												width: charW,
+												marginLeft: addGroupGap ? groupGap : 0,
+												display: "inline-flex",
+												alignItems: "center",
+												justifyContent: "center",
+												fontFamily: FONT_MONO,
+												fontSize,
+												fontWeight: 800,
+												lineHeight: 1.15,
+												color: isRevealed
+													? isActive
+														? sec.dark
+														: C.textSecondary
+													: C.textMuted,
+											}}
+										>
+											{isRevealed ? b : "·"}
+										</span>
+									);
+								})}
 							</div>
-							{!compact &&
-								(bitIndex === 31 ||
-									bitIndex === 30 ||
-									bitIndex === 23 ||
-									bitIndex === 22 ||
-									bitIndex === 0) && (
-									<span
-										style={{
-											fontFamily: FONT_MONO,
-											fontSize: 9.5,
-											fontWeight: 700,
-											color: C.textMuted,
-										}}
-									>
-										{bitIndex}
-									</span>
-								)}
+
+							{!compact && (
+								<div
+									style={{
+										display: "flex",
+										alignItems: "center",
+										justifyContent:
+											sec.key === "S" ? "center" : "space-between",
+										padding: "0 10px",
+										fontFamily: FONT_MONO,
+										fontSize: 9.5,
+										fontWeight: 700,
+										color: C.textMuted,
+									}}
+								>
+									<span>{sec.startBitIdx}</span>
+									{sec.key !== "S" && <span>{sec.endBitIdx}</span>}
+								</div>
+							)}
 						</div>
 					);
 				})}
@@ -593,19 +635,19 @@ const Chapter01Format: React.FC<{ local: number; fps: number }> = ({
 					hexLabel="Total = 32 bits (4 Bytes)"
 				/>
 
-				{/* Width brackets */}
+				{/* Width brackets aligned with the 3 semantic register bands */}
 				<div
 					style={{
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",
-						gap: 8,
+						gap: 10,
 						opacity: fadeIn(local, 36, 16),
 					}}
 				>
 					<div
 						style={{
-							width: 44,
+							width: 56,
 							textAlign: "center",
 							fontSize: 11,
 							fontWeight: 800,
@@ -619,7 +661,7 @@ const Chapter01Format: React.FC<{ local: number; fps: number }> = ({
 					</div>
 					<div
 						style={{
-							width: 288,
+							width: 269,
 							textAlign: "center",
 							fontSize: 11,
 							fontWeight: 800,
@@ -633,8 +675,7 @@ const Chapter01Format: React.FC<{ local: number; fps: number }> = ({
 					</div>
 					<div
 						style={{
-							flex: 1,
-							maxWidth: 826,
+							width: 744,
 							textAlign: "center",
 							fontSize: 11,
 							fontWeight: 800,
@@ -934,7 +975,7 @@ const Chapter02Encode: React.FC<{ local: number; fps: number }> = ({
 		extrapolateRight: "clamp",
 		easing: easeInOutCubic,
 	});
-	const dotOffsetX = interpolate(shiftProgress, [0, 1], [0, -108]);
+	const dotOffsetX = interpolate(shiftProgress, [0, 1], [0, -91]);
 	const expVal = Math.round(shiftProgress * 3);
 
 	const regReveal = Math.floor(
@@ -1157,15 +1198,15 @@ const Chapter02Encode: React.FC<{ local: number; fps: number }> = ({
 						</span>
 					</div>
 
-					{/* Animated Bit Row with gliding decimal point */}
+					{/* Animated Bare Monospace Bit Row with gliding decimal point */}
 					<div
 						style={{
 							position: "relative",
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "center",
-							gap: 6,
-							padding: "10px 8px",
+							gap: 4,
+							padding: "10px 10px",
 							backgroundColor: C.bg,
 							border: `1px solid ${C.border}`,
 							borderRadius: 8,
@@ -1174,7 +1215,7 @@ const Chapter02Encode: React.FC<{ local: number; fps: number }> = ({
 						<span
 							style={{
 								fontFamily: FONT_MONO,
-								fontSize: 20,
+								fontSize: 22,
 								fontWeight: 900,
 								color: C.roseDark,
 								marginRight: 2,
@@ -1185,45 +1226,42 @@ const Chapter02Encode: React.FC<{ local: number; fps: number }> = ({
 						{step2Digits.map((d, idx) => {
 							const isHiddenBit = idx === 0 && shiftProgress > 0.75;
 							const isMantissaBit = idx > 0 && shiftProgress > 0.75;
-							let bg: string = C.card;
-							let bCol: string = C.border;
-							let tCol: string = C.textPrimary;
-							if (isHiddenBit) {
-								bg = C.amberBg;
-								bCol = C.amber;
-								tCol = C.amberDark;
-							} else if (isMantissaBit) {
-								bg = C.skyBg;
-								bCol = C.sky;
-								tCol = C.skyDark;
-							}
+							const tCol: string = isHiddenBit
+								? C.amberDark
+								: isMantissaBit
+									? C.skyDark
+									: C.textPrimary;
+							const underlineCol: string = isHiddenBit
+								? C.amber
+								: isMantissaBit
+									? C.sky
+									: "transparent";
 
 							return (
 								<React.Fragment key={idx}>
-									<div
+									<span
 										style={{
-											width: 30,
-											height: 34,
-											borderRadius: 6,
-											backgroundColor: bg,
-											border: `1.5px solid ${bCol}`,
-											display: "flex",
+											width: 24,
+											height: 32,
+											display: "inline-flex",
 											alignItems: "center",
 											justifyContent: "center",
 											fontFamily: FONT_MONO,
-											fontSize: 17,
+											fontSize: 22,
 											fontWeight: 800,
 											color: tCol,
+											borderBottom: `2.5px solid ${underlineCol}`,
+											boxSizing: "border-box",
 										}}
 									>
 										{d}
-									</div>
+									</span>
 									{idx === 3 && (
 										<div
 											style={{
 												position: "relative",
 												width: 10,
-												height: 34,
+												height: 32,
 												display: "flex",
 												alignItems: "center",
 												justifyContent: "center",
@@ -1234,7 +1272,7 @@ const Chapter02Encode: React.FC<{ local: number; fps: number }> = ({
 													position: "absolute",
 													transform: `translateX(${dotOffsetX}px)`,
 													fontFamily: FONT_MONO,
-													fontSize: 24,
+													fontSize: 26,
 													fontWeight: 900,
 													color: C.amber,
 													lineHeight: 1,
@@ -1525,8 +1563,8 @@ const Chapter03AddAlign: React.FC<{ local: number; fps: number }> = ({
 		easing: easeInOutCubic,
 	});
 
-	// Cell pitch = 44px (38px cell + 6px gap)
-	const CELL_PITCH = 44;
+	// Bare monospace digit pitch = 32px
+	const CELL_PITCH = 32;
 	const yExpDisplay = shiftT > 0.5 ? 126 : 125;
 	const yTrueExpDisplay = shiftT > 0.5 ? "-1" : "-2";
 
@@ -1543,40 +1581,43 @@ const Chapter03AddAlign: React.FC<{ local: number; fps: number }> = ({
 
 	const renderBitRow = (
 		bits: string[],
-		accent: string,
-		bg: string,
+		_accent: string,
+		_bg: string,
 		dark: string,
 		isLeadingAmber = true,
 	) => (
-		<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+		<div style={{ display: "flex", alignItems: "center", gap: 4 }}>
 			{bits.map((b, i) => (
 				<React.Fragment key={i}>
-					<div
+					<span
 						style={{
-							width: 38,
-							height: 36,
-							borderRadius: 7,
-							backgroundColor: i === 0 && isLeadingAmber ? C.amberBg : bg,
-							border: `1.5px solid ${i === 0 && isLeadingAmber ? C.amber : accent}`,
-							display: "flex",
+							width: 28,
+							height: 30,
+							display: "inline-flex",
 							alignItems: "center",
 							justifyContent: "center",
 							fontFamily: FONT_MONO,
-							fontSize: 17,
+							fontSize: 22,
 							fontWeight: 800,
 							color: i === 0 && isLeadingAmber ? C.amberDark : dark,
+							borderBottom:
+								i === 0 && isLeadingAmber
+									? `2.5px solid ${C.amber}`
+									: "2.5px solid transparent",
+							boxSizing: "border-box",
 						}}
 					>
 						{b}
-					</div>
+					</span>
 					{i === 0 && (
 						<span
 							style={{
+								width: 12,
+								textAlign: "center",
 								fontFamily: FONT_MONO,
 								fontSize: 22,
 								fontWeight: 900,
 								color: C.textPrimary,
-								margin: "0 -1px",
 							}}
 						>
 							.
@@ -1818,24 +1859,24 @@ const Chapter03AddAlign: React.FC<{ local: number; fps: number }> = ({
 							</span>
 						</div>
 
-						{/* Fixed Slot Frame with Sliding Bits */}
+						{/* Scratch-paper aligned bare monospace sliding bits */}
 						<div
 							style={{
 								position: "relative",
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "center",
-								height: 54,
+								height: 52,
 								overflow: "hidden",
 							}}
 						>
 							<span
 								style={{
 									fontFamily: FONT_MONO,
-									fontSize: 20,
+									fontSize: 22,
 									fontWeight: 900,
 									color: C.roseDark,
-									marginRight: 10,
+									marginRight: 6,
 								}}
 							>
 								-
@@ -1844,18 +1885,20 @@ const Chapter03AddAlign: React.FC<{ local: number; fps: number }> = ({
 							<div
 								style={{
 									position: "relative",
-									width: 4 * CELL_PITCH + 16,
-									height: 40,
+									width: 5 * CELL_PITCH + 12,
+									height: 38,
 								}}
 							>
 								{/* Fixed Decimal Point after slot 0 */}
 								<span
 									style={{
 										position: "absolute",
-										left: 38,
-										top: 5,
+										left: 26,
+										top: 3,
+										width: 12,
+										textAlign: "center",
 										fontFamily: FONT_MONO,
-										fontSize: 22,
+										fontSize: 24,
 										fontWeight: 900,
 										color: C.amber,
 										zIndex: 3,
@@ -1864,71 +1907,77 @@ const Chapter03AddAlign: React.FC<{ local: number; fps: number }> = ({
 									.
 								</span>
 
-								{/* Incoming Leading 0 at slot 0 */}
-								<div
+								{/* Incoming Leading 0 at slot 0 (bare digit with dashed underline) */}
+								<span
 									style={{
 										position: "absolute",
 										left: 0,
-										top: 2,
-										width: 36,
-										height: 36,
-										borderRadius: 7,
-										backgroundColor: C.amberBg,
-										border: `1.5px dashed ${C.amber}`,
-										display: "flex",
+										top: 3,
+										width: 26,
+										height: 32,
+										display: "inline-flex",
 										alignItems: "center",
 										justifyContent: "center",
 										fontFamily: FONT_MONO,
-										fontSize: 17,
+										fontSize: 22,
 										fontWeight: 800,
 										color: C.amberDark,
+										borderBottom: `2px dashed ${C.amber}`,
 										opacity: shiftT,
+										boxSizing: "border-box",
 									}}
 								>
 									0
-								</div>
+								</span>
 
-								{/* Sliding original bits 1, 1, 1, (0 shifts out) */}
+								{/* Sliding bare original bits 1, 1, 1, (0 shifts out as guard bit) */}
 								{yOrigBits.map((bit, i) => {
 									const baseLeft = i === 0 ? 0 : i * CELL_PITCH + 8;
 									const targetLeft =
 										i === 0 ? CELL_PITCH + 8 : (i + 1) * CELL_PITCH + 8;
 									const leftPx =
 										baseLeft + (targetLeft - baseLeft) * shiftT;
-									const fadeOut = i === 3 ? 1 - shiftT : 1;
+									const isGuardBit = i === 3;
+									const guardShifted = isGuardBit && shiftT > 0.5;
+									const bitOpacity = isGuardBit
+										? 1 - 0.55 * shiftT
+										: 1;
 
 									return (
-										<div
+										<span
 											key={i}
 											style={{
 												position: "absolute",
 												left: leftPx,
-												top: 2,
-												width: 36,
-												height: 36,
-												borderRadius: 7,
-												backgroundColor:
-													i === 0 && shiftT < 0.3
-														? C.amberBg
-														: C.roseBg,
-												border: `1.5px solid ${
-													i === 0 && shiftT < 0.3 ? C.amber : C.rose
-												}`,
-												display: "flex",
+												top: 3,
+												width: 26,
+												height: 32,
+												display: "inline-flex",
 												alignItems: "center",
 												justifyContent: "center",
 												fontFamily: FONT_MONO,
-												fontSize: 17,
+												fontSize: 22,
 												fontWeight: 800,
-												color:
-													i === 0 && shiftT < 0.3
+												color: guardShifted
+													? C.textMuted
+													: i === 0 && shiftT < 0.3
 														? C.amberDark
 														: C.roseDark,
-												opacity: fadeOut,
+												borderBottom: guardShifted
+													? `2px dashed ${C.amber}`
+													: i === 0 && shiftT < 0.3
+														? `2.5px solid ${C.amber}`
+														: "2.5px solid transparent",
+												textDecoration:
+													isGuardBit && shiftT > 0.65
+														? "line-through"
+														: "none",
+												opacity: bitOpacity,
+												boxSizing: "border-box",
 											}}
 										>
 											{bit}
-										</div>
+										</span>
 									);
 								})}
 							</div>
@@ -2194,7 +2243,7 @@ const Chapter04NormRound: React.FC<{ local: number; fps: number }> = ({
 	const currE = 126 - shiftCount;
 	const currTrueE = -1 - shiftCount;
 
-	const CELL_STEP = 44;
+	const CELL_STEP = 34;
 	const leftOffsetPx = -leftStepProgress * CELL_STEP;
 	const leftDone = leftStepProgress >= 2.95;
 
@@ -2335,28 +2384,26 @@ const Chapter04NormRound: React.FC<{ local: number; fps: number }> = ({
 								+
 							</span>
 
-							{/* Clipped 4-slot viewport */}
+							{/* Clipped 4-slot bare monospace viewport */}
 							<div
 								style={{
 									position: "relative",
-									width: 4 * CELL_STEP + 10,
-									height: 46,
+									width: 4 * CELL_STEP + 6,
+									height: 42,
 									overflow: "hidden",
-									borderRadius: 8,
-									backgroundColor: C.cardAlt,
-									border: `1px solid ${C.border}`,
+									borderBottom: `1px solid ${C.border}`,
 								}}
 							>
-								{/* Fixed Hidden-Bit Highlight Frame at Slot 0 */}
+								{/* Fixed Hidden-Bit Underline Indicator at Slot 0 */}
 								<div
 									style={{
 										position: "absolute",
-										left: 3,
-										top: 3,
-										width: 38,
-										height: 38,
-										borderRadius: 7,
-										border: `2px solid ${leftDone ? C.emerald : C.amber}`,
+										left: 6,
+										bottom: 2,
+										width: 22,
+										height: 3,
+										borderRadius: 2,
+										backgroundColor: leftDone ? C.emerald : C.amber,
 										zIndex: 3,
 										pointerEvents: "none",
 									}}
@@ -2365,10 +2412,12 @@ const Chapter04NormRound: React.FC<{ local: number; fps: number }> = ({
 								<span
 									style={{
 										position: "absolute",
-										left: 42,
-										top: 8,
+										left: 29,
+										top: 6,
+										width: 10,
+										textAlign: "center",
 										fontFamily: FONT_MONO,
-										fontSize: 22,
+										fontSize: 24,
 										fontWeight: 900,
 										color: C.amber,
 										zIndex: 4,
@@ -2377,43 +2426,30 @@ const Chapter04NormRound: React.FC<{ local: number; fps: number }> = ({
 									.
 								</span>
 
-								{/* Sliding Tape */}
+								{/* Sliding Bare Monospace Tape */}
 								<div
 									style={{
 										position: "absolute",
-										left: 4 + leftOffsetPx,
-										top: 4,
+										left: leftOffsetPx,
+										top: 2,
 										display: "flex",
 										alignItems: "center",
-										gap: 6,
+										gap: 0,
 									}}
 								>
 									{leftTrackBits.map((b, idx) => {
 										const isOne = b === "1";
 										return (
-											<div
+											<span
 												key={idx}
 												style={{
-													width: 38,
+													width: CELL_STEP,
 													height: 36,
-													borderRadius: 6,
-													backgroundColor: isOne
-														? leftDone
-															? C.emeraldBg
-															: C.amberBg
-														: C.bg,
-													border: `1.5px solid ${
-														isOne
-															? leftDone
-																? C.emerald
-																: C.amber
-															: C.border
-													}`,
-													display: "flex",
+													display: "inline-flex",
 													alignItems: "center",
 													justifyContent: "center",
 													fontFamily: FONT_MONO,
-													fontSize: 17,
+													fontSize: 22,
 													fontWeight: 800,
 													color: isOne
 														? leftDone
@@ -2424,7 +2460,7 @@ const Chapter04NormRound: React.FC<{ local: number; fps: number }> = ({
 												}}
 											>
 												{b}
-											</div>
+											</span>
 										);
 									})}
 								</div>

@@ -3,15 +3,13 @@ import {
 	AbsoluteFill,
 	Easing,
 	interpolate,
-	spring,
 	useCurrentFrame,
-	useVideoConfig,
 } from "remotion";
 
 export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1280;
 export const VIDEO_HEIGHT = 720;
-export const DURATION_IN_FRAMES = 1440;
+export const DURATION_IN_FRAMES = 3600; // 120.0s @ 30fps (2.5x slower, 3-beat explain-first pacing)
 
 export interface CnSlidingWindowLessonProps extends Record<string, unknown> {
 	lessonTitle?: string;
@@ -20,6 +18,7 @@ export interface CnSlidingWindowLessonProps extends Record<string, unknown> {
 export interface ChapterMeta {
 	id: string;
 	num: string;
+	shortLabel: string;
 	label: string;
 	frame: number;
 	duration: number;
@@ -31,7 +30,7 @@ export interface ChapterMeta {
 }
 
 // ============================================================================
-// AQUA BLOG 408 LIGHT ACADEMIC THEME
+// 1. AQUA BLOG 408 LIGHT ACADEMIC THEME
 // ============================================================================
 const C = {
 	bg: "#FFFFFF",
@@ -48,51 +47,71 @@ const C = {
 	indigoBg: "#EEF2FF",
 
 	amber: "#D97706",
+	amberDark: "#B45309",
 	amberBg: "#FEF3C7",
+	amberSoft: "#FFFBEB",
 
 	sky: "#0284C7",
+	skyDark: "#0369A1",
 	skyBg: "#E0F2FE",
+	skySoft: "#F0F9FF",
 
 	emerald: "#059669",
+	emeraldDark: "#047857",
 	emeraldBg: "#D1FAE5",
+	emeraldSoft: "#ECFDF5",
 
 	rose: "#E11D48",
+	roseDark: "#BE123C",
 	roseBg: "#FFE4E6",
+	roseSoft: "#FFF1F2",
 } as const;
 
 const FONT_SANS =
-	"'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif";
-const FONT_MONO = "'Noto Sans Mono CJK SC', ui-monospace, monospace";
+	"'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', 'Inter', sans-serif";
+const FONT_MONO =
+	"'JetBrains Mono', 'Noto Sans Mono CJK SC', ui-monospace, monospace";
 
 const easeOutCubic = Easing.out(Easing.cubic);
 const easeInOutCubic = Easing.inOut(Easing.cubic);
 
+// 3-Beat Explain-First Rhythm inside every micro-step:
+// Beat 1 [0.00, 0.35): ① 先读要点（停顿） + Pulsing Dashed Focus Ring
+// Beat 2 [0.35, 0.75): ② 传输演示 (ONE clear event at a time in dedicated DATA/ACK lanes)
+// Beat 3 [0.75, 1.00]: ③ 窗口更新 (Hold updated window/buffer + crisp ✓ 结论)
+const BEAT1_END = 0.35;
+const BEAT2_END = 0.75;
+
+type BeatPhase = "explain" | "animate" | "summary";
+
 // ============================================================================
-// 4 CHAPTERS — 1440 FRAMES TOTAL (48.0s @ 30fps)
+// 2. CHAPTER METADATA (4 CHAPTERS = 3600 FRAMES = 120.0s @ 30fps)
 // ============================================================================
 export const CHAPTERS: ChapterMeta[] = [
 	{
-		id: "window-basics",
+		id: "stop-and-wait",
 		num: "01",
-		label: "01 滑动窗口与序号约束",
+		shortLabel: "01 停等协议",
+		label: "01 停等协议 (W_T=1, W_R=1)",
 		frame: 0,
-		duration: 300,
+		duration: 720,
 		description:
-			"n = 3 位序号循环空间 0..7：对比停等协议 (W_T=1, W_R=1) 与流水线滑动窗口如何提升信道利用率",
+			"n = 3 位序号循环空间 0..7：演示停等协议发一帧等一帧的信道空等瓶颈，引出流水线滑动窗口",
 		accent: C.indigo,
 		accentBg: C.indigoBg,
-		formula: "n = 3 → 2ⁿ = 8 序号 (0..7)  ·  U = (W · T_d) / (T_d + RTT)",
+		formula: "停等: W_T = 1, W_R = 1  ·  U = T_d / (T_d + RTT)",
 		mnemonic:
-			"序号位宽 n 决定模 2ⁿ 循环空间；窗口越大流水线越满，但受限于序号空间以防新旧帧混淆",
+			"停等协议只需 1 bit (0/1) 序号即可区分新旧帧，但每发 1 帧必须等待 1 个 RTT，信道利用率极低",
 	},
 	{
 		id: "gbn-protocol",
 		num: "02",
+		shortLabel: "02 GBN回退N帧",
 		label: "02 GBN 回退 N 帧（累计确认与整窗重传）",
-		frame: 300,
-		duration: 420,
+		frame: 720,
+		duration: 1080,
 		description:
-			"W_T = 4, W_R = 1：连发帧 0,1,2,3；帧 1 丢失后接收端丢弃乱序帧 2,3 并重发 ACK 0，超时后整窗重传 1,2,3",
+			"W_T = 4, W_R = 1：1 号帧丢失后接收端丢弃乱序帧 2, 3 并重发 ACK 0，超时后回退重传 1, 2, 3",
 		accent: C.rose,
 		accentBg: C.roseBg,
 		formula: "GBN: W_T ≤ 2ⁿ - 1 (≤ 7),  W_R = 1  ·  累计确认 + 整窗重传",
@@ -102,23 +121,25 @@ export const CHAPTERS: ChapterMeta[] = [
 	{
 		id: "sr-protocol",
 		num: "03",
-		label: "03 SR 选择重传（乱序缓存与单独重传）",
-		frame: 720,
-		duration: 420,
+		shortLabel: "03 SR选择重传",
+		label: "03 SR 选择重传（乱序缓存与单帧重传）",
+		frame: 1800,
+		duration: 1080,
 		description:
-			"W_T = 4, W_R = 4：帧 1 丢失后接收端缓存乱序帧 2,3 并逐帧 ACK 2/3；发送端仅单独重传帧 1，到达后 1,2,3 合并交付",
+			"W_T = 4, W_R = 4：1 号帧丢失后接收端缓存乱序帧 2, 3 并逐帧 ACK，发送端仅单帧重传 1 号帧并合并交付",
 		accent: C.emerald,
 		accentBg: C.emeraldBg,
 		formula: "SR: W_T + W_R ≤ 2ⁿ 且 W_R ≤ W_T  ⇒  W_max = 2ⁿ⁻¹ (= 4)",
 		mnemonic:
-			"SR 接收端开缓存、逐帧确认（无累计 ACK）；发送端每帧独立计时，超时只重传丢失帧，避免无谓重传",
+			"SR 接收端开缓存、逐帧确认（无累计 ACK）；每帧独立计时，超时只重传丢失帧，避免无谓整窗重传",
 	},
 	{
 		id: "summary-408",
 		num: "04",
-		label: "04 三协议窗口公式与 408 考点对比",
-		frame: 1140,
-		duration: 300,
+		shortLabel: "04 对比与公式",
+		label: "04 三协议对比与 408 窗口上限公式",
+		frame: 2880,
+		duration: 720,
 		description:
 			"一站汇总停等、GBN、SR 的窗口大小上限、确认机制、乱序处理、定时器数量与信道利用率 U 计算公式",
 		accent: C.amber,
@@ -130,15 +151,28 @@ export const CHAPTERS: ChapterMeta[] = [
 ];
 
 // ============================================================================
-// HELPER UTILITIES
+// 3. HELPER UTILITIES
 // ============================================================================
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
-const fadeProgress = (localFrame: number, start: number, dur = 18): number =>
+const fadeProgress = (localFrame: number, start: number, dur = 16): number =>
 	interpolate(localFrame, [start, start + dur], [0, 1], {
 		extrapolateLeft: "clamp",
 		extrapolateRight: "clamp",
 		easing: easeOutCubic,
+	});
+
+const smoothRange = (
+	val: number,
+	inStart: number,
+	inEnd: number,
+	outStart: number,
+	outEnd: number,
+): number =>
+	interpolate(val, [inStart, inEnd], [outStart, outEnd], {
+		extrapolateLeft: "clamp",
+		extrapolateRight: "clamp",
+		easing: easeInOutCubic,
 	});
 
 const formatTime = (frame: number): string => {
@@ -148,20 +182,66 @@ const formatTime = (frame: number): string => {
 	return `${mm}:${ss}`;
 };
 
+interface BeatState {
+	stepIdx: number;
+	stepLocalFrame: number;
+	stepDuration: number;
+	progress: number; // 0..1 within current step
+	phase: BeatPhase;
+	beat1Progress: number;
+	beat2Progress: number;
+	beat3Progress: number;
+}
+
+const computeBeatState = (
+	localFrame: number,
+	stepCount: number,
+	stepDuration: number,
+): BeatState => {
+	const rawIdx = Math.floor(localFrame / stepDuration);
+	const stepIdx = Math.max(0, Math.min(stepCount - 1, rawIdx));
+	const stepLocalFrame = Math.max(0, localFrame - stepIdx * stepDuration);
+	const progress = clamp01(stepLocalFrame / Math.max(1, stepDuration));
+
+	let phase: BeatPhase = "explain";
+	if (progress >= BEAT2_END) {
+		phase = "summary";
+	} else if (progress >= BEAT1_END) {
+		phase = "animate";
+	}
+
+	const beat1Progress = clamp01(progress / BEAT1_END);
+	const beat2Progress = clamp01(
+		(progress - BEAT1_END) / (BEAT2_END - BEAT1_END),
+	);
+	const beat3Progress = clamp01((progress - BEAT2_END) / (1 - BEAT2_END));
+
+	return {
+		stepIdx,
+		stepLocalFrame,
+		stepDuration,
+		progress,
+		phase,
+		beat1Progress,
+		beat2Progress,
+		beat3Progress,
+	};
+};
+
 // ============================================================================
-// SHARED UI PRIMITIVES
+// 4. SHARED UI PRIMITIVES
 // ============================================================================
 const Badge: React.FC<{
 	text: string;
 	color: string;
 	bg: string;
 	fontSize?: number;
-}> = ({ text, color, bg, fontSize = 11.5 }) => (
+}> = ({ text, color, bg, fontSize = 11 }) => (
 	<span
 		style={{
 			display: "inline-flex",
 			alignItems: "center",
-			padding: "3px 9px",
+			padding: "2px 8px",
 			borderRadius: 6,
 			background: bg,
 			color,
@@ -187,15 +267,16 @@ const SectionHeader: React.FC<{
 			display: "flex",
 			alignItems: "center",
 			justifyContent: "space-between",
-			marginBottom: 10,
+			marginBottom: 8,
 			gap: 8,
+			flexShrink: 0,
 		}}
 	>
-		<div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+		<div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
 			<div
 				style={{
 					width: 4,
-					height: 16,
+					height: 15,
 					borderRadius: 2,
 					background: accent,
 					flexShrink: 0,
@@ -203,7 +284,7 @@ const SectionHeader: React.FC<{
 			/>
 			<span
 				style={{
-					fontSize: 13.5,
+					fontSize: 13,
 					fontWeight: 800,
 					color: C.textPrimary,
 					whiteSpace: "nowrap",
@@ -214,7 +295,7 @@ const SectionHeader: React.FC<{
 			{subtitle && (
 				<span
 					style={{
-						fontSize: 11.5,
+						fontSize: 11,
 						fontWeight: 600,
 						color: C.textMuted,
 						fontFamily: FONT_MONO,
@@ -230,7 +311,238 @@ const SectionHeader: React.FC<{
 );
 
 // ============================================================================
-// DUAL-LANE SLIDING WINDOW STAGE (LEFT PANEL VISUAL ENGINE)
+// 5. TOP 3-BEAT TEACHING GUIDANCE CARD (教学引导卡)
+// ============================================================================
+interface TeachingStepInfo {
+	stepTag: string;
+	title: string;
+	explainText: string;
+	animateText: string;
+	summaryText: string;
+	shortSummary: string;
+	badgeLabel: string;
+	badgeColor: string;
+	badgeBg: string;
+}
+
+const TeachingGuidanceCard: React.FC<{
+	chapter: ChapterMeta;
+	step: TeachingStepInfo;
+	beat: BeatState;
+}> = ({ chapter, step, beat }) => {
+	const isExplain = beat.phase === "explain";
+	const isAnimate = beat.phase === "animate";
+	const isSummary = beat.phase === "summary";
+
+	let cardBg: string = C.amberSoft;
+	let cardBorder: string = C.amber;
+	let badgeBg: string = C.amber;
+	let badgeText = "① 先读要点（停顿）";
+	let bodyText = step.explainText;
+	let bodyColor: string = C.amberDark;
+
+	if (isAnimate) {
+		cardBg = chapter.accentBg;
+		cardBorder = chapter.accent;
+		badgeBg = chapter.accent;
+		badgeText = "② 传输演示";
+		bodyText = step.animateText;
+		bodyColor = C.textPrimary;
+	} else if (isSummary) {
+		cardBg = C.emeraldSoft;
+		cardBorder = C.emerald;
+		badgeBg = C.emerald;
+		badgeText = "③ 窗口更新";
+		bodyText = step.summaryText;
+		bodyColor = C.emeraldDark;
+	}
+
+	const beats = [
+		{
+			id: "b1",
+			label: "① 先读要点",
+			active: isExplain,
+			done: !isExplain,
+			progress: beat.beat1Progress,
+			color: C.amber,
+		},
+		{
+			id: "b2",
+			label: "② 传输演示",
+			active: isAnimate,
+			done: isSummary,
+			progress: beat.beat2Progress,
+			color: chapter.accent,
+		},
+		{
+			id: "b3",
+			label: "③ 窗口更新",
+			active: isSummary,
+			done: false,
+			progress: beat.beat3Progress,
+			color: C.emerald,
+		},
+	];
+
+	return (
+		<div
+			style={{
+				height: 74,
+				padding: "8px 20px 0 20px",
+				flexShrink: 0,
+				boxSizing: "border-box",
+			}}
+		>
+			<div
+				style={{
+					height: "100%",
+					background: cardBg,
+					border: `1.5px solid ${cardBorder}`,
+					borderLeft: `5px solid ${cardBorder}`,
+					borderRadius: 10,
+					padding: "6px 14px",
+					boxSizing: "border-box",
+					display: "flex",
+					flexDirection: "column",
+					justifyContent: "space-between",
+				}}
+			>
+				{/* Top Row: Beat Badge + Step Title + 3-Beat Rhythm Bar */}
+				<div
+					style={{
+						display: "flex",
+						alignItems: "center",
+						justifyContent: "space-between",
+						gap: 10,
+					}}
+				>
+					<div
+						style={{
+							display: "flex",
+							alignItems: "center",
+							gap: 8,
+							minWidth: 0,
+						}}
+					>
+						<span
+							style={{
+								padding: "2px 9px",
+								borderRadius: 999,
+								background: badgeBg,
+								color: "#FFFFFF",
+								fontSize: 10.5,
+								fontWeight: 800,
+								whiteSpace: "nowrap",
+								flexShrink: 0,
+							}}
+						>
+							{badgeText}
+						</span>
+						<span
+							style={{
+								fontSize: 11.5,
+								fontWeight: 800,
+								fontFamily: FONT_MONO,
+								color: chapter.accent,
+								whiteSpace: "nowrap",
+								flexShrink: 0,
+							}}
+						>
+							{step.stepTag}
+						</span>
+						<span
+							style={{
+								fontSize: 12,
+								fontWeight: 800,
+								color: C.textPrimary,
+								whiteSpace: "nowrap",
+								overflow: "hidden",
+								textOverflow: "ellipsis",
+							}}
+						>
+							{step.title}
+						</span>
+					</div>
+
+					{/* 3-Beat Progress Indicator */}
+					<div
+						style={{
+							display: "flex",
+							alignItems: "center",
+							gap: 8,
+							flexShrink: 0,
+						}}
+					>
+						{beats.map((b) => (
+							<div
+								key={b.id}
+								style={{
+									display: "flex",
+									flexDirection: "column",
+									gap: 2,
+									width: 78,
+								}}
+							>
+								<span
+									style={{
+										fontSize: 9.5,
+										fontWeight: b.active ? 800 : 600,
+										color: b.active
+											? b.color
+											: b.done
+												? C.emeraldDark
+												: C.textMuted,
+										textAlign: "center",
+										lineHeight: 1,
+									}}
+								>
+									{b.done ? `✓ ${b.label.slice(2)}` : b.label}
+								</span>
+								<div
+									style={{
+										height: 4,
+										borderRadius: 999,
+										background: "#E2E8F0",
+										overflow: "hidden",
+									}}
+								>
+									<div
+										style={{
+											height: "100%",
+											width: `${Math.round(
+												(b.done ? 1 : b.active ? b.progress : 0) * 100,
+											)}%`,
+											background: b.done ? C.emerald : b.color,
+											borderRadius: 999,
+										}}
+									/>
+								</div>
+							</div>
+						))}
+					</div>
+				</div>
+
+				{/* Bottom Row: Plain-Language Teaching Explanation */}
+				<div
+					style={{
+						fontSize: 12.8,
+						fontWeight: 700,
+						color: bodyColor,
+						lineHeight: 1.25,
+						whiteSpace: "nowrap",
+						overflow: "hidden",
+						textOverflow: "ellipsis",
+					}}
+				>
+					{bodyText}
+				</div>
+			</div>
+		</div>
+	);
+};
+
+// ============================================================================
+// 6. DUAL-LANE SLIDING WINDOW STAGE (SEPARATE UPPER DATA & LOWER ACK LANES)
 // ============================================================================
 type SenderCellState =
 	| "idle"
@@ -247,58 +559,67 @@ type ReceiverCellState =
 	| "buffered"
 	| "discarded";
 
-interface FlyingPacket {
+interface LanePacket {
 	id: string;
 	kind: "data" | "ack";
 	label: string;
 	sublabel?: string;
-	seqIndex: number; // 0..7 horizontal lane position
-	progress: number; // 0..1 (data: top->bottom, ack: bottom->top)
+	seqIndex: number; // 0..7 slot column
+	progress: number; // 0..1 within its dedicated lane
 	status: "normal" | "lost" | "retransmit" | "dup-ack" | "cum-ack" | "sr-ack";
 	opacity?: number;
 }
 
 interface DualLaneStageProps {
+	frame: number;
 	protocolTag: string;
 	protocolColor: string;
 	protocolBg: string;
-	senderBase: number; // animated float 0..7
-	senderSize: number; // animated float 1..4
-	receiverBase: number; // animated float 0..7
-	receiverSize: number; // animated float 1..4
+	senderBase: number;
+	senderSize: number;
+	receiverBase: number;
+	receiverSize: number;
 	senderStates: SenderCellState[];
 	receiverStates: ReceiverCellState[];
-	packets: FlyingPacket[];
-	channelBanner?: {
-		text: string;
-		color: string;
-		bg: string;
-	} | null;
+	packets: LanePacket[];
+	focusSenderSlots?: number[];
+	focusReceiverSlots?: number[];
+	focusColor?: string;
+	telemetryLeft: string;
 	timerInfo?: {
 		label: string;
 		progress: number; // 0..1
 		expired: boolean;
 		color: string;
 	} | null;
-	discardToast?: {
-		seqIndex: number;
+	statusChip?: {
 		text: string;
-		opacity: number;
-	} | null;
-	deliverToast?: {
-		text: string;
-		opacity: number;
+		color: string;
+		bg: string;
 	} | null;
 }
 
-const LANE_CELL_W = 72;
+// Clean SVG Coordinate System (viewBox 0 0 800 470)
+// Slot width 78, gap 10 => 8*78 + 7*10 = 694; left margin 86 => right edge 780
+const SVG_W = 800;
+const SVG_H = 470;
+const LANE_LEFT_PAD = 86;
+const LANE_CELL_W = 78;
 const LANE_CELL_GAP = 10;
-const LANE_LEFT_PAD = 42;
 
-const cellCenterX = (idx: number): number =>
-	LANE_LEFT_PAD + idx * (LANE_CELL_W + LANE_CELL_GAP) + LANE_CELL_W / 2;
+const cellX = (idx: number): number =>
+	LANE_LEFT_PAD + idx * (LANE_CELL_W + LANE_CELL_GAP);
+const cellCenterX = (idx: number): number => cellX(idx) + LANE_CELL_W / 2;
+
+// Disjoint vertical lanes => ZERO overlap between DATA and ACK!
+const DATA_LANE_Y = 126;
+const DATA_LANE_H = 84;
+const ACK_LANE_Y = 222;
+const ACK_LANE_H = 84;
+const TELEMETRY_Y = 314;
 
 const DualLaneStage: React.FC<DualLaneStageProps> = ({
+	frame,
 	protocolTag,
 	protocolColor,
 	protocolBg,
@@ -309,26 +630,34 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 	senderStates,
 	receiverStates,
 	packets,
-	channelBanner,
+	focusSenderSlots = [],
+	focusReceiverSlots = [],
+	focusColor = C.amber,
+	telemetryLeft,
 	timerInfo,
-	discardToast,
-	deliverToast,
+	statusChip,
 }) => {
 	const seqNums = [0, 1, 2, 3, 4, 5, 6, 7];
-	const totalTrackW = LANE_LEFT_PAD * 2 + 8 * LANE_CELL_W + 7 * LANE_CELL_GAP;
 
-	// Window frame coordinates
-	const senderWinX =
-		LANE_LEFT_PAD + senderBase * (LANE_CELL_W + LANE_CELL_GAP) - 6;
+	// Pulsing dashed focus ring animation for Beat 1
+	const pulseAlpha = 0.6 + 0.4 * Math.sin(frame * 0.22);
+	const dashOffset = -(frame * 1.4) % 24;
+
+	// Window bracket coordinates
+	const senderWinX = cellX(senderBase) - 5;
 	const senderWinW =
-		senderSize * LANE_CELL_W + Math.max(0, senderSize - 1) * LANE_CELL_GAP + 12;
+		senderSize * LANE_CELL_W + Math.max(0, senderSize - 1) * LANE_CELL_GAP + 10;
+	const senderLabelX = Math.min(SVG_W - 114, Math.max(LANE_LEFT_PAD - 5, senderWinX + 4));
 
-	const receiverWinX =
-		LANE_LEFT_PAD + receiverBase * (LANE_CELL_W + LANE_CELL_GAP) - 6;
+	const receiverWinX = cellX(receiverBase) - 5;
 	const receiverWinW =
 		receiverSize * LANE_CELL_W +
 		Math.max(0, receiverSize - 1) * LANE_CELL_GAP +
-		12;
+		10;
+	const receiverLabelX = Math.min(
+		SVG_W - 114,
+		Math.max(LANE_LEFT_PAD - 5, receiverWinX + 4),
+	);
 
 	const getSenderStyle = (st: SenderCellState) => {
 		let bg: string = "#FFFFFF";
@@ -338,22 +667,22 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 		if (st === "acked") {
 			bg = C.emeraldBg;
 			border = C.emerald;
-			text = C.emerald;
+			text = C.emeraldDark;
 			tag = "已确认";
 		} else if (st === "inflight") {
 			bg = C.skyBg;
 			border = C.sky;
-			text = C.sky;
+			text = C.skyDark;
 			tag = "已发待确认";
 		} else if (st === "lost") {
 			bg = C.roseBg;
 			border = C.rose;
-			text = C.rose;
+			text = C.roseDark;
 			tag = "丢失/超时";
 		} else if (st === "retransmit") {
 			bg = C.amberBg;
 			border = C.amber;
-			text = C.amber;
+			text = C.amberDark;
 			tag = "重传中";
 		} else if (st === "ready") {
 			bg = C.indigoBg;
@@ -372,7 +701,7 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 		if (st === "delivered") {
 			bg = C.emeraldBg;
 			border = C.emerald;
-			text = C.emerald;
+			text = C.emeraldDark;
 			tag = "已交付";
 		} else if (st === "expected") {
 			bg = C.indigoBg;
@@ -382,161 +711,340 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 		} else if (st === "buffered") {
 			bg = C.amberBg;
 			border = C.amber;
-			text = C.amber;
+			text = C.amberDark;
 			tag = "乱序缓存";
 		} else if (st === "discarded") {
 			bg = C.roseBg;
 			border = C.rose;
-			text = C.rose;
+			text = C.roseDark;
 			tag = "乱序丢弃";
 		}
 		return { bg, border, text, tag };
 	};
-
-	const channelTopY = 128;
-	const channelBottomY = 342;
-	const channelSpan = channelBottomY - channelTopY;
 
 	return (
 		<div
 			style={{
 				background: C.card,
 				border: `1.5px solid ${C.border}`,
-				borderRadius: 14,
-				padding: "14px 16px",
+				borderRadius: 13,
+				padding: "10px 14px",
 				height: "100%",
 				boxSizing: "border-box",
 				display: "flex",
 				flexDirection: "column",
-				position: "relative",
 				overflow: "hidden",
 			}}
 		>
 			<SectionHeader
-				title="双端滑动窗口与信道帧传输"
-				subtitle="n = 3 bit  ·  Seq ∈ [0..7]"
+				title="双端滑动窗口与分离式信道演示"
+				subtitle="n = 3 bit · Seq ∈ [0..7]"
 				accent={protocolColor}
 				rightSlot={
-					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-						<Badge text={protocolTag} color={protocolColor} bg={protocolBg} />
-					</div>
+					<Badge text={protocolTag} color={protocolColor} bg={protocolBg} />
 				}
 			/>
 
-			{/* MAIN SVG + HTML HYBRID CANVAS */}
 			<div
 				style={{
 					flex: 1,
-					position: "relative",
+					minHeight: 0,
 					background: "#FFFFFF",
 					border: `1.5px solid ${C.border}`,
-					borderRadius: 12,
+					borderRadius: 10,
 					overflow: "hidden",
+					display: "flex",
 				}}
 			>
-				{/* Subtle grid background in channel */}
 				<svg
-					width={totalTrackW}
-					height={455}
-					viewBox={`0 0 ${totalTrackW} 455`}
+					viewBox={`0 0 ${SVG_W} ${SVG_H}`}
 					style={{
-						position: "absolute",
-						inset: 0,
 						width: "100%",
 						height: "100%",
+						display: "block",
 					}}
 				>
-					{/* Vertical lane guides for each seq 0..7 */}
+					{/* Vertical alignment guides per sequence slot 0..7 */}
 					{seqNums.map((s) => {
 						const cx = cellCenterX(s);
 						return (
 							<line
 								key={`guide-${s}`}
 								x1={cx}
-								y1={118}
+								y1={108}
 								x2={cx}
-								y2={352}
+								y2={354}
 								stroke={C.border}
 								strokeWidth={1}
 								strokeDasharray="4 4"
+								opacity={0.75}
 							/>
 						);
 					})}
 
-					{/* Channel band tint */}
+					{/* ====================================================
+					    UPPER HORIZONTAL LANE: DATA FRAMES (SENDER -> RECEIVER)
+					    ==================================================== */}
+					<rect
+						x={12}
+						y={DATA_LANE_Y}
+						width={SVG_W - 24}
+						height={DATA_LANE_H}
+						rx={10}
+						fill={C.skySoft}
+						stroke="#BAE6FD"
+						strokeWidth={1.2}
+					/>
 					<rect
 						x={18}
-						y={128}
-						width={totalTrackW - 36}
-						height={214}
-						rx={10}
-						fill="#F8FAFC"
-						stroke={C.border}
-						strokeWidth={1}
+						y={DATA_LANE_Y + 18}
+						width={60}
+						height={48}
+						rx={7}
+						fill="#FFFFFF"
+						stroke={C.sky}
+						strokeWidth={1.3}
 					/>
-
-					{/* Downward / Upward directional hints on left margin */}
 					<text
-						x={28}
-						y={175}
-						fill={C.sky}
-						fontSize={10.5}
-						fontWeight={700}
+						x={48}
+						y={DATA_LANE_Y + 38}
+						textAnchor="middle"
+						fill={C.skyDark}
+						fontSize={11}
+						fontWeight={800}
 						fontFamily={FONT_MONO}
 					>
 						DATA ↓
 					</text>
 					<text
-						x={28}
-						y={308}
-						fill={C.emerald}
-						fontSize={10.5}
+						x={48}
+						y={DATA_LANE_Y + 54}
+						textAnchor="middle"
+						fill={C.textSecondary}
+						fontSize={9.5}
 						fontWeight={700}
+						fontFamily={FONT_SANS}
+					>
+						数据通道
+					</text>
+
+					{/* ====================================================
+					    LOWER HORIZONTAL LANE: ACK FRAMES (RECEIVER -> SENDER)
+					    ==================================================== */}
+					<rect
+						x={12}
+						y={ACK_LANE_Y}
+						width={SVG_W - 24}
+						height={ACK_LANE_H}
+						rx={10}
+						fill={C.emeraldSoft}
+						stroke="#A7F3D0"
+						strokeWidth={1.2}
+					/>
+					<rect
+						x={18}
+						y={ACK_LANE_Y + 18}
+						width={60}
+						height={48}
+						rx={7}
+						fill="#FFFFFF"
+						stroke={C.emerald}
+						strokeWidth={1.3}
+					/>
+					<text
+						x={48}
+						y={ACK_LANE_Y + 38}
+						textAnchor="middle"
+						fill={C.emeraldDark}
+						fontSize={11}
+						fontWeight={800}
 						fontFamily={FONT_MONO}
 					>
 						ACK ↑
 					</text>
+					<text
+						x={48}
+						y={ACK_LANE_Y + 54}
+						textAnchor="middle"
+						fill={C.textSecondary}
+						fontSize={9.5}
+						fontWeight={700}
+						fontFamily={FONT_SANS}
+					>
+						确认通道
+					</text>
 
-					{/* SENDER WINDOW SLIDING FRAME (Indigo) */}
+					{/* ====================================================
+					    DEDICATED NON-OVERLAPPING TELEMETRY & TIMER STRIP
+					    ==================================================== */}
+					<rect
+						x={12}
+						y={TELEMETRY_Y}
+						width={SVG_W - 24}
+						height={28}
+						rx={7}
+						fill={C.card}
+						stroke={C.border}
+						strokeWidth={1}
+					/>
+					<text
+						x={24}
+						y={TELEMETRY_Y + 18}
+						fill={C.textSecondary}
+						fontSize={11}
+						fontWeight={700}
+						fontFamily={FONT_MONO}
+					>
+						{telemetryLeft}
+					</text>
+
+					{timerInfo && (
+						<g transform={`translate(${SVG_W - 266}, ${TELEMETRY_Y + 4})`}>
+							<rect
+								x={0}
+								y={0}
+								width={244}
+								height={20}
+								rx={5}
+								fill={timerInfo.expired ? C.roseBg : "#FFFFFF"}
+								stroke={timerInfo.expired ? C.rose : C.borderStrong}
+								strokeWidth={1.2}
+							/>
+							<text
+								x={8}
+								y={13.5}
+								fill={timerInfo.expired ? C.roseDark : C.textPrimary}
+								fontSize={10}
+								fontWeight={800}
+								fontFamily={FONT_MONO}
+							>
+								{timerInfo.label}
+							</text>
+							<rect
+								x={96}
+								y={6}
+								width={94}
+								height={8}
+								rx={4}
+								fill={C.cardAlt}
+							/>
+							<rect
+								x={96}
+								y={6}
+								width={Math.max(4, Math.round(clamp01(timerInfo.progress) * 94))}
+								height={8}
+								rx={4}
+								fill={timerInfo.expired ? C.rose : timerInfo.color}
+							/>
+							<text
+								x={236}
+								y={13.5}
+								textAnchor="end"
+								fill={timerInfo.expired ? C.roseDark : C.textSecondary}
+								fontSize={10}
+								fontWeight={800}
+								fontFamily={FONT_MONO}
+							>
+								{timerInfo.expired
+									? "超时!"
+									: `${Math.round(clamp01(timerInfo.progress) * 100)}%`}
+							</text>
+						</g>
+					)}
+
+					{!timerInfo && statusChip && (
+						<g transform={`translate(${SVG_W - 256}, ${TELEMETRY_Y + 4})`}>
+							<rect
+								x={0}
+								y={0}
+								width={234}
+								height={20}
+								rx={5}
+								fill={statusChip.bg}
+								stroke={statusChip.color}
+								strokeWidth={1.2}
+							/>
+							<text
+								x={117}
+								y={13.5}
+								textAnchor="middle"
+								fill={statusChip.color}
+								fontSize={10.2}
+								fontWeight={800}
+								fontFamily={FONT_SANS}
+							>
+								{statusChip.text}
+							</text>
+						</g>
+					)}
+
+					{/* ====================================================
+					    SENDER ROLE LABEL + SLIDING WINDOW W_T + CELLS 0..7
+					    ==================================================== */}
+					<text
+						x={46}
+						y={62}
+						textAnchor="middle"
+						fill={C.indigoDark}
+						fontSize={12.5}
+						fontWeight={900}
+						fontFamily={FONT_SANS}
+					>
+						发送方
+					</text>
+					<text
+						x={46}
+						y={78}
+						textAnchor="middle"
+						fill={C.textMuted}
+						fontSize={9.5}
+						fontWeight={700}
+						fontFamily={FONT_MONO}
+					>
+						Sender
+					</text>
+
+					{/* Sender Window Bracket */}
 					<rect
 						x={senderWinX}
-						y={28}
+						y={26}
 						width={senderWinW}
 						height={82}
-						rx={11}
+						rx={10}
 						fill={`${C.indigo}12`}
 						stroke={C.indigo}
 						strokeWidth={2.5}
 					/>
 					<rect
-						x={senderWinX + 4}
-						y={14}
-						width={88}
+						x={senderLabelX}
+						y={11}
+						width={106}
 						height={18}
 						rx={5}
 						fill={C.indigo}
 					/>
 					<text
-						x={senderWinX + 48}
-						y={26.5}
+						x={senderLabelX + 53}
+						y={23.5}
 						textAnchor="middle"
 						fill="#FFFFFF"
 						fontSize={10.5}
 						fontWeight={800}
 						fontFamily={FONT_MONO}
 					>
-						发送窗口 W_T
+						发送窗口 W_T={Math.round(senderSize)}
 					</text>
 
-					{/* SENDER ARRAY CELLS (0..7) */}
+					{/* Sender Buffer Slots 0..7 */}
 					{seqNums.map((s) => {
-						const x = LANE_LEFT_PAD + s * (LANE_CELL_W + LANE_CELL_GAP);
+						const x = cellX(s);
 						const st = getSenderStyle(senderStates[s] ?? "idle");
+						const isFocused = focusSenderSlots.includes(s);
 						return (
 							<g key={`s-cell-${s}`}>
 								<rect
 									x={x}
-									y={36}
+									y={34}
 									width={LANE_CELL_W}
 									height={66}
 									rx={8}
@@ -544,9 +1052,24 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 									stroke={st.border}
 									strokeWidth={1.8}
 								/>
+								{isFocused && (
+									<rect
+										x={x - 3}
+										y={31}
+										width={LANE_CELL_W + 6}
+										height={72}
+										rx={10}
+										fill="none"
+										stroke={focusColor}
+										strokeWidth={2.6}
+										strokeDasharray="6 4"
+										strokeDashoffset={dashOffset}
+										opacity={pulseAlpha}
+									/>
+								)}
 								<text
 									x={x + LANE_CELL_W / 2}
-									y={64}
+									y={62}
 									textAnchor="middle"
 									fill={st.text}
 									fontSize={19}
@@ -557,10 +1080,10 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 								</text>
 								<text
 									x={x + LANE_CELL_W / 2}
-									y={88}
+									y={86}
 									textAnchor="middle"
 									fill={st.text}
-									fontSize={10}
+									fontSize={10.2}
 									fontWeight={700}
 									fontFamily={FONT_SANS}
 								>
@@ -570,46 +1093,73 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 						);
 					})}
 
-					{/* RECEIVER WINDOW SLIDING FRAME (Emerald) */}
+					{/* ====================================================
+					    RECEIVER ROLE LABEL + SLIDING WINDOW W_R + CELLS 0..7
+					    ==================================================== */}
+					<text
+						x={46}
+						y={390}
+						textAnchor="middle"
+						fill={C.emeraldDark}
+						fontSize={12.5}
+						fontWeight={900}
+						fontFamily={FONT_SANS}
+					>
+						接收方
+					</text>
+					<text
+						x={46}
+						y={406}
+						textAnchor="middle"
+						fill={C.textMuted}
+						fontSize={9.5}
+						fontWeight={700}
+						fontFamily={FONT_MONO}
+					>
+						Receiver
+					</text>
+
+					{/* Receiver Window Bracket */}
 					<rect
 						x={receiverWinX}
-						y={356}
+						y={354}
 						width={receiverWinW}
 						height={82}
-						rx={11}
+						rx={10}
 						fill={`${C.emerald}14`}
 						stroke={C.emerald}
 						strokeWidth={2.5}
 					/>
 					<rect
-						x={receiverWinX + 4}
-						y={431}
-						width={88}
+						x={receiverLabelX}
+						y={432}
+						width={106}
 						height={18}
 						rx={5}
 						fill={C.emerald}
 					/>
 					<text
-						x={receiverWinX + 48}
-						y={443.5}
+						x={receiverLabelX + 53}
+						y={444.5}
 						textAnchor="middle"
 						fill="#FFFFFF"
 						fontSize={10.5}
 						fontWeight={800}
 						fontFamily={FONT_MONO}
 					>
-						接收窗口 W_R
+						接收窗口 W_R={Math.round(receiverSize)}
 					</text>
 
-					{/* RECEIVER ARRAY CELLS (0..7) */}
+					{/* Receiver Buffer Slots 0..7 */}
 					{seqNums.map((s) => {
-						const x = LANE_LEFT_PAD + s * (LANE_CELL_W + LANE_CELL_GAP);
+						const x = cellX(s);
 						const st = getReceiverStyle(receiverStates[s] ?? "idle");
+						const isFocused = focusReceiverSlots.includes(s);
 						return (
 							<g key={`r-cell-${s}`}>
 								<rect
 									x={x}
-									y={364}
+									y={362}
 									width={LANE_CELL_W}
 									height={66}
 									rx={8}
@@ -617,9 +1167,24 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 									stroke={st.border}
 									strokeWidth={1.8}
 								/>
+								{isFocused && (
+									<rect
+										x={x - 3}
+										y={359}
+										width={LANE_CELL_W + 6}
+										height={72}
+										rx={10}
+										fill="none"
+										stroke={focusColor}
+										strokeWidth={2.6}
+										strokeDasharray="6 4"
+										strokeDashoffset={dashOffset}
+										opacity={pulseAlpha}
+									/>
+								)}
 								<text
 									x={x + LANE_CELL_W / 2}
-									y={392}
+									y={390}
 									textAnchor="middle"
 									fill={st.text}
 									fontSize={19}
@@ -630,10 +1195,10 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 								</text>
 								<text
 									x={x + LANE_CELL_W / 2}
-									y={416}
+									y={414}
 									textAnchor="middle"
 									fill={st.text}
-									fontSize={10}
+									fontSize={10.2}
 									fontWeight={700}
 									fontFamily={FONT_SANS}
 								>
@@ -643,61 +1208,78 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 						);
 					})}
 
-					{/* FLYING DATA & ACK PACKETS */}
+					{/* ====================================================
+					    FLYING PACKETS (STRICTLY INSIDE THEIR OWN LANE)
+					    ==================================================== */}
 					{packets.map((pkt) => {
 						const p = clamp01(pkt.progress);
-						const cx =
-							cellCenterX(pkt.seqIndex) + (pkt.kind === "ack" ? 10 : -10);
+						const cx = cellCenterX(pkt.seqIndex);
+
+						// Upper lane for DATA (y: 146 -> 190), Lower lane for ACK (y: 286 -> 242)
 						const y =
 							pkt.kind === "data"
-								? channelTopY + 18 + p * (channelSpan - 42)
-								: channelBottomY - 24 - p * (channelSpan - 42);
+								? DATA_LANE_Y + 20 + p * (DATA_LANE_H - 40)
+								: ACK_LANE_Y + ACK_LANE_H - 20 - p * (ACK_LANE_H - 40);
 
-						let fill: string = C.sky;
+						let fill: string = C.skyDark;
 						let bgFill: string = C.skyBg;
 						let stroke: string = C.sky;
 
 						if (pkt.status === "lost") {
-							fill = C.rose;
+							fill = C.roseDark;
 							bgFill = C.roseBg;
 							stroke = C.rose;
 						} else if (pkt.status === "retransmit") {
-							fill = C.amber;
+							fill = C.amberDark;
 							bgFill = C.amberBg;
 							stroke = C.amber;
 						} else if (pkt.status === "dup-ack") {
-							fill = C.rose;
+							fill = C.roseDark;
 							bgFill = C.roseBg;
 							stroke = C.rose;
-						} else if (pkt.status === "cum-ack" || pkt.status === "sr-ack") {
-							fill = C.emerald;
-							bgFill = C.emeraldBg;
-							stroke = C.emerald;
-						} else if (pkt.kind === "ack") {
-							fill = C.emerald;
+						} else if (
+							pkt.status === "cum-ack" ||
+							pkt.status === "sr-ack" ||
+							pkt.kind === "ack"
+						) {
+							fill = C.emeraldDark;
 							bgFill = C.emeraldBg;
 							stroke = C.emerald;
 						}
 
 						const op = pkt.opacity ?? 1;
-						const w = 68;
-						const h = pkt.sublabel ? 34 : 26;
+						const w = 74;
+						const h = pkt.sublabel ? 36 : 26;
 
 						return (
 							<g key={pkt.id} opacity={op}>
-								{/* Motion trail */}
-								{pkt.status !== "lost" && (
+								{/* Vertical active connector trace to sender/receiver */}
+								{pkt.kind === "data" && pkt.status !== "lost" && (
 									<line
 										x1={cx}
-										y1={pkt.kind === "data" ? Math.max(channelTopY + 6, y - 24) : Math.min(channelBottomY - 6, y + 24)}
+										y1={102}
 										x2={cx}
-										y2={y}
+										y2={y - h / 2}
 										stroke={stroke}
-										strokeWidth={2}
-										strokeDasharray="3 3"
-										opacity={0.55}
+										strokeWidth={2.2}
+										strokeDasharray="4 3"
+										opacity={0.65}
 									/>
 								)}
+								{pkt.kind === "ack" && (
+									<line
+										x1={cx}
+										y1={360}
+										x2={cx}
+										y2={y + h / 2}
+										stroke={stroke}
+										strokeWidth={2.2}
+										strokeDasharray="4 3"
+										opacity={0.65}
+									/>
+								)}
+
+								{/* Packet Pill */}
 								<rect
 									x={cx - w / 2}
 									y={y - h / 2}
@@ -706,7 +1288,7 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 									rx={7}
 									fill={bgFill}
 									stroke={stroke}
-									strokeWidth={2}
+									strokeWidth={2.1}
 								/>
 								<text
 									x={cx}
@@ -722,7 +1304,7 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 								{pkt.sublabel && (
 									<text
 										x={cx}
-										y={y + 11}
+										y={y + 12}
 										textAnchor="middle"
 										fill={fill}
 										fontSize={9.5}
@@ -732,16 +1314,17 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 										{pkt.sublabel}
 									</text>
 								)}
-								{/* Lost X explosion badge */}
+
+								{/* Lost X Marker */}
 								{pkt.status === "lost" && (
-									<g transform={`translate(${cx + 28}, ${y - 12})`}>
-										<circle cx={0} cy={0} r={11} fill={C.rose} />
+									<g transform={`translate(${cx + 34}, ${y - 14})`}>
+										<circle cx={0} cy={0} r={10} fill={C.rose} />
 										<text
 											x={0}
-											y={4}
+											y={3.8}
 											textAnchor="middle"
 											fill="#FFFFFF"
-											fontSize={13}
+											fontSize={12.5}
 											fontWeight={900}
 											fontFamily={FONT_MONO}
 										>
@@ -752,163 +1335,44 @@ const DualLaneStage: React.FC<DualLaneStageProps> = ({
 							</g>
 						);
 					})}
-
-					{/* DISCARD TOAST NEAR RECEIVER */}
-					{discardToast && discardToast.opacity > 0.02 && (
-						<g opacity={discardToast.opacity}>
-							<rect
-								x={cellCenterX(discardToast.seqIndex) - 52}
-								y={316}
-								width={104}
-								height={24}
-								rx={6}
-								fill={C.rose}
-							/>
-							<text
-								x={cellCenterX(discardToast.seqIndex)}
-								y={332}
-								textAnchor="middle"
-								fill="#FFFFFF"
-								fontSize={10.5}
-								fontWeight={800}
-								fontFamily={FONT_SANS}
-							>
-								{discardToast.text}
-							</text>
-						</g>
-					)}
 				</svg>
-
-				{/* CHANNEL STATUS BANNER OVERLAY */}
-				{channelBanner && (
-					<div
-						style={{
-							position: "absolute",
-							right: 26,
-							top: 138,
-							background: channelBanner.bg,
-							border: `1.5px solid ${channelBanner.color}`,
-							color: channelBanner.color,
-							padding: "5px 12px",
-							borderRadius: 8,
-							fontSize: 11.5,
-							fontWeight: 800,
-							fontFamily: FONT_SANS,
-							boxShadow: "0 2px 6px rgba(15,23,42,0.06)",
-						}}
-					>
-						{channelBanner.text}
-					</div>
-				)}
-
-				{/* DELIVER TOAST OVERLAY */}
-				{deliverToast && deliverToast.opacity > 0.02 && (
-					<div
-						style={{
-							position: "absolute",
-							left: "50%",
-							bottom: 108,
-							transform: "translateX(-50%)",
-							opacity: deliverToast.opacity,
-							background: C.emerald,
-							color: "#FFFFFF",
-							padding: "5px 14px",
-							borderRadius: 8,
-							fontSize: 12,
-							fontWeight: 800,
-							fontFamily: FONT_SANS,
-							boxShadow: "0 4px 10px rgba(5,150,105,0.28)",
-							whiteSpace: "nowrap",
-						}}
-					>
-						{deliverToast.text}
-					</div>
-				)}
-
-				{/* TIMER BAR OVERLAY (Sender timeout countdown) */}
-				{timerInfo && (
-					<div
-						style={{
-							position: "absolute",
-							right: 26,
-							bottom: 124,
-							width: 196,
-							background: timerInfo.expired ? C.roseBg : "#FFFFFF",
-							border: `1.5px solid ${timerInfo.expired ? C.rose : C.borderStrong}`,
-							borderRadius: 8,
-							padding: "6px 10px",
-							boxShadow: "0 2px 6px rgba(15,23,42,0.06)",
-						}}
-					>
-						<div
-							style={{
-								display: "flex",
-								justifyContent: "space-between",
-								fontSize: 10.5,
-								fontWeight: 800,
-								color: timerInfo.expired ? C.rose : C.textPrimary,
-								marginBottom: 4,
-								fontFamily: FONT_MONO,
-							}}
-						>
-							<span>{timerInfo.label}</span>
-							<span>
-								{timerInfo.expired
-									? "TIMEOUT!"
-									: `${Math.round(clamp01(timerInfo.progress) * 100)}%`}
-							</span>
-						</div>
-						<div
-							style={{
-								height: 6,
-								borderRadius: 3,
-								background: C.cardAlt,
-								overflow: "hidden",
-							}}
-						>
-							<div
-								style={{
-									width: `${clamp01(timerInfo.progress) * 100}%`,
-									height: "100%",
-									background: timerInfo.expired ? C.rose : timerInfo.color,
-									borderRadius: 3,
-								}}
-							/>
-						</div>
-					</div>
-				)}
 			</div>
 		</div>
 	);
 };
 
 // ============================================================================
-// RIGHT-SIDE REUSABLE FORMULA & METRIC CARDS
+// 7. RIGHT SIDEBAR: STEP TRACKER + COMPACT 408 FORMULA CARD (ZERO FOOTER CLIP!)
 // ============================================================================
-const FormulaPanel: React.FC<{
-	activeProtocol: "sw" | "gbn" | "sr" | "all";
-}> = ({ activeProtocol }) => {
-	const items = [
+const RightSidebar: React.FC<{
+	title: string;
+	subtitle: string;
+	accent: string;
+	steps: TeachingStepInfo[];
+	beat: BeatState;
+	activeProtocol: "sw" | "gbn" | "sr";
+}> = ({ title, subtitle, accent, steps, beat, activeProtocol }) => {
+	const formulas = [
 		{
-			key: "sw",
+			id: "sw" as const,
 			name: "停等协议 (Stop-and-Wait)",
-			formula: "W_T = 1,  W_R = 1",
+			eq: "W_T = 1, W_R = 1",
 			note: "仅需 n = 1 bit (0/1 交替)，信道利用率最低",
 			color: C.indigo,
 			bg: C.indigoBg,
 		},
 		{
-			key: "gbn",
+			id: "gbn" as const,
 			name: "回退 N 帧 (GBN)",
-			formula: "W_T ≤ 2ⁿ - 1,  W_R = 1",
+			eq: "W_T ≤ 2ⁿ - 1, W_R = 1",
 			note: "累计确认；若 W_T = 2ⁿ 无法区分新旧窗口",
 			color: C.rose,
 			bg: C.roseBg,
 		},
 		{
-			key: "sr",
+			id: "sr" as const,
 			name: "选择重传 (SR)",
-			formula: "W_T + W_R ≤ 2ⁿ,  W_R ≤ W_T ⇒ W_max = 2ⁿ⁻¹",
+			eq: "W_T + W_R ≤ 2ⁿ ⇒ W_max = 2ⁿ⁻¹",
 			note: "逐帧确认 + 乱序缓存；n = 3 时 W_max = 4",
 			color: C.emerald,
 			bg: C.emeraldBg,
@@ -918,72 +1382,242 @@ const FormulaPanel: React.FC<{
 	return (
 		<div
 			style={{
-				background: C.card,
-				border: `1.5px solid ${C.border}`,
-				borderRadius: 12,
-				padding: "11px 13px",
+				width: 404,
+				flexShrink: 0,
+				height: "100%",
+				display: "flex",
+				flexDirection: "column",
+				gap: 10,
+				minHeight: 0,
+				overflow: "hidden",
 			}}
 		>
-			<SectionHeader
-				title="408 必背窗口公式"
-				subtitle="n 位序号"
-				accent={C.indigo}
-			/>
-			<div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-				{items.map((item) => {
-					const isHighlighted =
-						activeProtocol === "all" || activeProtocol === item.key;
-					const borderCol: string = isHighlighted ? item.color : C.border;
-					const bgCol: string = isHighlighted ? item.bg : "#FFFFFF";
+			{/* CARD A: LIVE STEP TRACKER */}
+			<div
+				style={{
+					background: C.card,
+					border: `1.5px solid ${C.border}`,
+					borderRadius: 12,
+					padding: "10px 12px",
+					flex: 1,
+					minHeight: 0,
+					display: "flex",
+					flexDirection: "column",
+					overflow: "hidden",
+				}}
+			>
+				<SectionHeader title={title} subtitle={subtitle} accent={accent} />
+				<div
+					style={{
+						display: "flex",
+						flexDirection: "column",
+						gap: 5,
+						flex: 1,
+						minHeight: 0,
+						justifyContent: "space-between",
+					}}
+				>
+					{steps.map((st, idx) => {
+						const isActive = idx === beat.stepIdx;
+						const isDone = idx < beat.stepIdx;
+						const isExplain = isActive && beat.phase === "explain";
+						const isSummary = isActive && beat.phase === "summary";
+
+						let rowBg: string = "#FFFFFF";
+						let rowBorder: string = C.border;
+						let opacity = 0.52;
+						let tagText = "";
+						let tagBg: string = accent;
+
+						if (isActive) {
+							opacity = 1;
+							if (isExplain) {
+								rowBg = C.amberSoft;
+								rowBorder = C.amber;
+								tagText = "先读";
+								tagBg = C.amber;
+							} else if (isSummary) {
+								rowBg = C.emeraldSoft;
+								rowBorder = C.emerald;
+								tagText = "确认";
+								tagBg = C.emerald;
+							} else {
+								rowBg = "#FFFFFF";
+								rowBorder = accent;
+								tagText = "演示";
+								tagBg = accent;
+							}
+						} else if (isDone) {
+							opacity = 0.85;
+							rowBg = C.cardAlt;
+						}
+
+						return (
+							<div
+								key={st.stepTag}
+								style={{
+									background: rowBg,
+									border: `1.5px solid ${rowBorder}`,
+									borderRadius: 8,
+									padding: steps.length >= 6 ? "5px 9px" : "8px 10px",
+									opacity,
+									display: "flex",
+									alignItems: "center",
+									justifyContent: "space-between",
+									gap: 8,
+								}}
+							>
+								<div
+									style={{
+										display: "flex",
+										alignItems: "center",
+										gap: 7,
+										minWidth: 0,
+									}}
+								>
+									<Badge
+										text={isDone ? `✓ ${st.badgeLabel}` : st.badgeLabel}
+										color={isDone ? C.emeraldDark : st.badgeColor}
+										bg={isDone ? C.emeraldBg : st.badgeBg}
+										fontSize={10}
+									/>
+									<span
+										style={{
+											fontSize: 11.4,
+											fontWeight: isActive ? 800 : 600,
+											color: isActive ? C.textPrimary : C.textSecondary,
+											whiteSpace: "nowrap",
+											overflow: "hidden",
+											textOverflow: "ellipsis",
+										}}
+									>
+										{st.shortSummary}
+									</span>
+								</div>
+								{isActive && (
+									<span
+										style={{
+											padding: "1.5px 6px",
+											borderRadius: 999,
+											background: tagBg,
+											color: "#FFFFFF",
+											fontSize: 9.5,
+											fontWeight: 800,
+											whiteSpace: "nowrap",
+											flexShrink: 0,
+										}}
+									>
+										{tagText}
+									</span>
+								)}
+							</div>
+						);
+					})}
+				</div>
+			</div>
+
+			{/* CARD B: COMPACT 408 FORMULA CARD (STRICTLY SIZED FOR ≥12px FOOTER GAP) */}
+			<div
+				style={{
+					background: C.card,
+					border: `1.5px solid ${C.border}`,
+					borderRadius: 12,
+					padding: "8px 11px",
+					flexShrink: 0,
+					display: "flex",
+					flexDirection: "column",
+					gap: 5,
+				}}
+			>
+				<div
+					style={{
+						display: "flex",
+						alignItems: "center",
+						justifyContent: "space-between",
+					}}
+				>
+					<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+						<div
+							style={{
+								width: 4,
+								height: 13,
+								borderRadius: 2,
+								background: C.indigo,
+							}}
+						/>
+						<span
+							style={{
+								fontSize: 12,
+								fontWeight: 800,
+								color: C.textPrimary,
+							}}
+						>
+							408 必背窗口公式
+						</span>
+					</div>
+					<span
+						style={{
+							fontSize: 10.5,
+							fontWeight: 700,
+							fontFamily: FONT_MONO,
+							color: C.textMuted,
+						}}
+					>
+						n 位序号 (0..2ⁿ-1)
+					</span>
+				</div>
+
+				{formulas.map((f) => {
+					const active = f.id === activeProtocol;
 					return (
 						<div
-							key={item.key}
+							key={f.id}
 							style={{
-								background: bgCol,
-								border: `1.5px solid ${borderCol}`,
-								borderRadius: 9,
-								padding: "7px 10px",
-								opacity: isHighlighted ? 1 : 0.52,
+								background: active ? f.bg : "#FFFFFF",
+								border: `1.4px solid ${active ? f.color : C.border}`,
+								borderRadius: 8,
+								padding: "5px 9px",
+								opacity: active ? 1 : 0.72,
 							}}
 						>
 							<div
 								style={{
 									display: "flex",
-									justifyContent: "space-between",
 									alignItems: "center",
+									justifyContent: "space-between",
 									gap: 6,
 								}}
 							>
 								<span
 									style={{
-										fontSize: 11.5,
+										fontSize: 10.8,
 										fontWeight: 800,
-										color: isHighlighted ? item.color : C.textSecondary,
+										color: active ? f.color : C.textPrimary,
 									}}
 								>
-									{item.name}
+									{f.name}
+								</span>
+								<span
+									style={{
+										fontSize: 10.8,
+										fontWeight: 800,
+										fontFamily: FONT_MONO,
+										color: active ? f.color : C.textSecondary,
+									}}
+								>
+									{f.eq}
 								</span>
 							</div>
 							<div
 								style={{
-									fontFamily: FONT_MONO,
-									fontSize: 12,
-									fontWeight: 800,
-									color: C.textPrimary,
-									marginTop: 2,
-								}}
-							>
-								{item.formula}
-							</div>
-							<div
-								style={{
-									fontSize: 10.5,
+									fontSize: 10.2,
 									fontWeight: 600,
 									color: C.textSecondary,
-									marginTop: 2,
+									marginTop: 1,
+									lineHeight: 1.25,
 								}}
 							>
-								{item.note}
+								{f.note}
 							</div>
 						</div>
 					);
@@ -994,194 +1628,251 @@ const FormulaPanel: React.FC<{
 };
 
 // ============================================================================
-// CHAPTER 1: 滑动窗口与序号约束 (0..300)
+// 8. CHAPTER 01: 停等协议 (W_T=1, W_R=1) — 720 FRAMES (4 STEPS × 180f)
 // ============================================================================
-const Chapter01Basics: React.FC<{ localFrame: number }> = ({ localFrame }) => {
-	const { fps } = useVideoConfig();
-	const isPipeline = localFrame >= 145;
+const CH01_STEPS: TeachingStepInfo[] = [
+	{
+		stepTag: "Step 1/4",
+		title: "停等协议发送 0 号帧（W_T = 1, W_R = 1）",
+		explainText:
+			"第 1 步：序号 n=3 位共 0..7 循环使用。停等协议发送窗口 W_T=1、接收窗口 W_R=1，每次只允许发 1 帧！",
+		animateText:
+			"正在演示：0 号帧从发送方经上方 DATA 通道发往接收方；注意 1..7 号帧此时被窗口挡住，不能发送。",
+		summaryText:
+			"✓ 结论：0 号帧成功交付上层，接收窗口 W_R 右移到 1 号帧，并准备从下方 ACK 通道回复 ACK 0。",
+		shortSummary: "W_T=1 单独发送 0 号帧至接收方",
+		badgeLabel: "发帧0",
+		badgeColor: C.skyDark,
+		badgeBg: C.skyBg,
+	},
+	{
+		stepTag: "Step 2/4",
+		title: "原地停等 ACK 0 返回（信道空等瓶颈）",
+		explainText:
+			"第 2 步：发出 0 号帧后，发送方必须原地“停等” ACK 0 返回，整个往返时延 RTT 期间不能发新帧。",
+		animateText:
+			"正在演示：ACK 0 沿下方 ACK 通道返回发送方；上方 DATA 通道完全空置，带宽利用率极低。",
+		summaryText:
+			"✓ 结论：收到 ACK 0 后，0 号帧标记已确认，发送窗口 W_T 才右移 1 格到 1 号帧。",
+		shortSummary: "等待 ACK 0 返回，窗口 W_T 滑至 1",
+		badgeLabel: "等ACK",
+		badgeColor: C.emeraldDark,
+		badgeBg: C.emeraldBg,
+	},
+	{
+		stepTag: "Step 3/4",
+		title: "继续发 1 号帧并停等 ACK 1（只需 1 bit 序号）",
+		explainText:
+			"第 3 步：窗口滑到 1 号帧后重复“发一帧→等一帧”。因在途最多 1 帧，停等其实只需 0/1 两位序号。",
+		animateText:
+			"正在演示：先经 DATA 通道发出 1 号帧，到达交付后再经 ACK 通道返回 ACK 1（严格一问一答）。",
+		summaryText:
+			"✓ 结论：1 号帧完成确认，双端窗口移至 2。停等利用率 U = T_d / (T_d + RTT)，高延迟链路极低效。",
+		shortSummary: "1 号帧一发一等完成，利用率 U 偏低",
+		badgeLabel: "帧1完",
+		badgeColor: C.indigoDark,
+		badgeBg: C.indigoBg,
+	},
+	{
+		stepTag: "Step 4/4",
+		title: "升级流水线滑动窗口：扩大 W_T = 4",
+		explainText:
+			"第 4 步：如何把信道填满？将发送窗口扩大到 W_T = 4，不等前帧 ACK 即可连续发出 4 个帧！",
+		animateText:
+			"正在演示：发送窗口 W_T 从 1 扩大到 4（覆盖 2, 3, 4, 5），信道利用率提升至 U = (W·T_d)/(T_d+RTT)。",
+		summaryText:
+			"✓ 结论：流水线效率倍增，但一旦中间丢包如何处理？接下来对比 GBN（整窗重传）与 SR（选择重传）！",
+		shortSummary: "扩大 W_T=4 开启流水线，引出 GBN/SR",
+		badgeLabel: "流水线",
+		badgeColor: C.amberDark,
+		badgeBg: C.amberBg,
+	},
+];
 
-	// Animated sender window size: 1 in Stop-and-Wait, smoothly expands to 4 in Pipeline
-	const expandP = spring({
-		frame: Math.max(0, localFrame - 145),
-		fps,
-		config: { damping: 18, stiffness: 120 },
-	});
+const Chapter01StopAndWait: React.FC<{
+	frame: number;
+	localFrame: number;
+	beat: BeatState;
+}> = ({ frame, beat }) => {
+	const { stepIdx, phase, beat2Progress } = beat;
+	const isExplain = phase === "explain";
+	const isAnimate = phase === "animate";
+	const isSummary = phase === "summary";
 
-	// Stop-and-Wait (0..144): Seq 0 down (10..55), ACK 0 up (60..105), slide 0->1 (105..125), Seq 1 down (115..144)
-	const swSlide = interpolate(localFrame, [105, 125], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const swRecvSlide = interpolate(localFrame, [55, 72], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
+	const senderStates: SenderCellState[] = Array(8).fill("idle");
+	const receiverStates: ReceiverCellState[] = Array(8).fill("idle");
+	const packets: LanePacket[] = [];
 
-	// Pipeline (145..300): window [0..3], sends 0,1,2,3; ACK 0 returns at 245 -> slides to [1..4]
-	const pipeSenderSlide = interpolate(localFrame, [245, 270], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const pipeRecvSlide = interpolate(localFrame, [205, 225], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-
-	const senderBase = isPipeline ? pipeSenderSlide : swSlide;
-	const senderSize = isPipeline ? 1 + 3 * expandP : 1;
-	const receiverBase = isPipeline ? pipeRecvSlide : swRecvSlide;
+	let senderBase = 0;
+	let senderSize = 1;
+	let receiverBase = 0;
 	const receiverSize = 1;
+	let focusSenderSlots: number[] = [];
+	let focusReceiverSlots: number[] = [];
+	let telemetryLeft = "W_T = 1 · W_R = 1 · base = 0 · expected = 0";
+	let statusChip: { text: string; color: string; bg: string } | null = null;
 
-	// Cell states
-	const senderStates: SenderCellState[] = [
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-	];
-	const receiverStates: ReceiverCellState[] = [
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-	];
-
-	const packets: FlyingPacket[] = [];
-
-	if (!isPipeline) {
-		// Stop-and-Wait states
-		if (localFrame < 10) {
-			senderStates[0] = "ready";
-			receiverStates[0] = "expected";
-		} else if (localFrame < 55) {
-			senderStates[0] = "inflight";
-			receiverStates[0] = "expected";
+	if (stepIdx === 0) {
+		senderStates[0] = isExplain ? "ready" : "inflight";
+		receiverStates[0] = isSummary ? "delivered" : "expected";
+		if (isSummary) {
+			receiverBase = 1;
+			receiverStates[1] = "expected";
+		}
+		if (isExplain) {
+			focusSenderSlots = [0];
+			focusReceiverSlots = [0];
+		}
+		if (isAnimate) {
 			packets.push({
 				id: "sw-d0",
 				kind: "data",
 				label: "Seq 0",
+				sublabel: "DATA",
 				seqIndex: 0,
-				progress: (localFrame - 10) / 45,
+				progress: beat2Progress,
 				status: "normal",
 			});
-		} else if (localFrame < 105) {
-			senderStates[0] = "inflight";
-			receiverStates[0] = "delivered";
-			receiverStates[1] = "expected";
+		}
+		telemetryLeft = `W_T = 1 · W_R = 1 · base = 0 · expected = ${isSummary ? 1 : 0}`;
+		statusChip = {
+			text: isSummary ? "0 号帧已交付，准备发 ACK 0" : "停等模式：一次仅 1 帧在途",
+			color: C.indigoDark,
+			bg: C.indigoBg,
+		};
+	} else if (stepIdx === 1) {
+		receiverBase = 1;
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "expected";
+		senderStates[0] = isSummary ? "acked" : "inflight";
+		if (isSummary) {
+			senderBase = 1;
+			senderStates[1] = "ready";
+		} else if (isAnimate && beat2Progress > 0.85) {
+			senderBase = smoothRange(beat2Progress, 0.85, 1, 0, 1);
+		}
+		if (isExplain) {
+			focusSenderSlots = [0];
+		}
+		if (isAnimate) {
 			packets.push({
 				id: "sw-a0",
 				kind: "ack",
 				label: "ACK 0",
+				sublabel: "确认帧0",
 				seqIndex: 0,
-				progress: (localFrame - 60) / 45,
-				status: "normal",
+				progress: beat2Progress,
+				status: "sr-ack",
 			});
-		} else {
-			senderStates[0] = "acked";
-			senderStates[1] = localFrame >= 115 ? "inflight" : "ready";
-			receiverStates[0] = "delivered";
+		}
+		telemetryLeft = `W_T = 1 · W_R = 1 · base = ${isSummary ? 1 : 0} · expected = 1`;
+		statusChip = {
+			text: isSummary ? "收到 ACK 0 → W_T 右移到 1" : "等待 ACK 0 期间信道空闲",
+			color: C.emeraldDark,
+			bg: C.emeraldBg,
+		};
+	} else if (stepIdx === 2) {
+		senderStates[0] = "acked";
+		receiverStates[0] = "delivered";
+		senderBase = isSummary ? 2 : 1;
+		receiverBase = isSummary ? 2 : 1;
+
+		if (isExplain) {
+			senderStates[1] = "ready";
 			receiverStates[1] = "expected";
-			if (localFrame >= 115) {
+			focusSenderSlots = [1];
+			focusReceiverSlots = [1];
+		} else if (isAnimate) {
+			if (beat2Progress < 0.5) {
+				// First half: DATA 1 in upper lane
+				const p = beat2Progress / 0.5;
+				senderStates[1] = "inflight";
+				receiverStates[1] = "expected";
 				packets.push({
 					id: "sw-d1",
 					kind: "data",
 					label: "Seq 1",
+					sublabel: "DATA",
 					seqIndex: 1,
-					progress: (localFrame - 115) / 45,
+					progress: p,
 					status: "normal",
 				});
+			} else {
+				// Second half: ACK 1 in lower lane (no overlap!)
+				const p = (beat2Progress - 0.5) / 0.5;
+				senderStates[1] = "inflight";
+				receiverStates[1] = "delivered";
+				receiverBase = 2;
+				receiverStates[2] = "expected";
+				packets.push({
+					id: "sw-a1",
+					kind: "ack",
+					label: "ACK 1",
+					sublabel: "确认帧1",
+					seqIndex: 1,
+					progress: p,
+					status: "sr-ack",
+				});
 			}
+		} else {
+			senderStates[1] = "acked";
+			senderStates[2] = "ready";
+			receiverStates[1] = "delivered";
+			receiverStates[2] = "expected";
 		}
+		telemetryLeft = `W_T = 1 · W_R = 1 · base = ${isSummary ? 2 : 1} · expected = ${isSummary ? 2 : 1}`;
+		statusChip = {
+			text: "U = T_d / (T_d + RTT) 利用率极低",
+			color: C.amberDark,
+			bg: C.amberBg,
+		};
 	} else {
-		// Pipeline mode (145..300)
-		const pf = localFrame - 145; // 0..155
-		senderStates[0] = pf >= 100 ? "acked" : pf >= 15 ? "inflight" : "ready";
-		senderStates[1] = pf >= 30 ? "inflight" : "ready";
-		senderStates[2] = pf >= 45 ? "inflight" : "ready";
-		senderStates[3] = pf >= 60 ? "inflight" : "ready";
-		if (pf >= 100) senderStates[4] = "ready";
+		// Step 4: Expand W_T from 1 to 4
+		senderStates[0] = "acked";
+		senderStates[1] = "acked";
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "delivered";
+		senderBase = 2;
+		receiverBase = 2;
+		receiverStates[2] = "expected";
 
-		receiverStates[0] = pf >= 60 ? "delivered" : "expected";
-		receiverStates[1] = pf >= 60 ? "expected" : "idle";
-
-		if (pf >= 15 && pf < 60) {
-			packets.push({
-				id: "p-d0",
-				kind: "data",
-				label: "Seq 0",
-				seqIndex: 0,
-				progress: (pf - 15) / 45,
-				status: "normal",
-			});
+		if (isExplain) {
+			senderSize = 1;
+			senderStates[2] = "ready";
+			focusSenderSlots = [2, 3, 4, 5];
+		} else if (isAnimate) {
+			senderSize = smoothRange(beat2Progress, 0, 0.85, 1, 4);
+			senderStates[2] = "ready";
+			if (senderSize > 1.5) senderStates[3] = "ready";
+			if (senderSize > 2.5) senderStates[4] = "ready";
+			if (senderSize > 3.5) senderStates[5] = "ready";
+		} else {
+			senderSize = 4;
+			senderStates[2] = "ready";
+			senderStates[3] = "ready";
+			senderStates[4] = "ready";
+			senderStates[5] = "ready";
 		}
-		if (pf >= 30 && pf < 90) {
-			packets.push({
-				id: "p-d1",
-				kind: "data",
-				label: "Seq 1",
-				seqIndex: 1,
-				progress: (pf - 30) / 60,
-				status: "normal",
-			});
-		}
-		if (pf >= 45 && pf < 115) {
-			packets.push({
-				id: "p-d2",
-				kind: "data",
-				label: "Seq 2",
-				seqIndex: 2,
-				progress: (pf - 45) / 70,
-				status: "normal",
-			});
-		}
-		if (pf >= 60 && pf < 140) {
-			packets.push({
-				id: "p-d3",
-				kind: "data",
-				label: "Seq 3",
-				seqIndex: 3,
-				progress: (pf - 60) / 80,
-				status: "normal",
-			});
-		}
-		if (pf >= 62 && pf < 102) {
-			packets.push({
-				id: "p-a0",
-				kind: "ack",
-				label: "ACK 0",
-				seqIndex: 0,
-				progress: (pf - 62) / 40,
-				status: "normal",
-			});
-		}
+		telemetryLeft = `流水线窗口 W_T = ${Math.round(senderSize)} · 连续发送提升利用率`;
+		statusChip = {
+			text: "U = min(1, W·T_d / (T_d + RTT))",
+			color: C.indigoDark,
+			bg: C.indigoBg,
+		};
 	}
 
-	const utilPct = isPipeline
-		? Math.round(interpolate(localFrame, [145, 195], [20, 80], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }))
-		: 20;
-
 	return (
-		<div style={{ display: "flex", gap: 16, height: "100%" }}>
-			{/* LEFT: DUAL-LANE VISUAL */}
-			<div style={{ flex: "1 1 0%", minWidth: 0 }}>
+		<div style={{ display: "flex", gap: 14, height: "100%", minHeight: 0 }}>
+			<div style={{ flex: 1, minWidth: 0, height: "100%" }}>
 				<DualLaneStage
+					frame={frame}
 					protocolTag={
-						isPipeline ? "流水线滑动窗口 (W_T = 4)" : "停等协议 (W_T = 1, W_R = 1)"
+						stepIdx === 3 && !isExplain
+							? "流水线窗口 (W_T = 4)"
+							: "停等协议 (W_T = 1, W_R = 1)"
 					}
-					protocolColor={isPipeline ? C.sky : C.indigo}
-					protocolBg={isPipeline ? C.skyBg : C.indigoBg}
+					protocolColor={C.indigo}
+					protocolBg={C.indigoBg}
 					senderBase={senderBase}
 					senderSize={senderSize}
 					receiverBase={receiverBase}
@@ -1189,659 +1880,825 @@ const Chapter01Basics: React.FC<{ localFrame: number }> = ({ localFrame }) => {
 					senderStates={senderStates}
 					receiverStates={receiverStates}
 					packets={packets}
-					channelBanner={{
-						text: isPipeline
-							? "流水线并发：连续发送 0, 1, 2, 3，填满传播时延管道"
-							: "停等瓶颈：发 1 帧干等 1 RTT，信道大部分时间空闲",
-						color: isPipeline ? C.sky : C.indigo,
-						bg: isPipeline ? C.skyBg : C.indigoBg,
-					}}
+					focusSenderSlots={focusSenderSlots}
+					focusReceiverSlots={focusReceiverSlots}
+					focusColor={C.amber}
+					telemetryLeft={telemetryLeft}
+					statusChip={statusChip}
 				/>
 			</div>
-
-			{/* RIGHT: LIVE PROTOCOL STATE & UTILIZATION */}
-			<div
-				style={{
-					width: 400,
-					flexShrink: 0,
-					display: "flex",
-					flexDirection: "column",
-					gap: 12,
-				}}
-			>
-				{/* Channel Utilization Card */}
-				<div
-					style={{
-						background: C.card,
-						border: `1.5px solid ${C.border}`,
-						borderRadius: 12,
-						padding: "12px 14px",
-					}}
-				>
-					<SectionHeader
-						title="信道利用率对比"
-						subtitle="T_d = 1ms, RTT = 4ms"
-						accent={isPipeline ? C.sky : C.indigo}
-					/>
-					<div
-						style={{
-							background: "#FFFFFF",
-							border: `1px solid ${C.border}`,
-							borderRadius: 9,
-							padding: "8px 11px",
-							fontFamily: FONT_MONO,
-							fontSize: 12.5,
-							fontWeight: 800,
-							color: C.textPrimary,
-							textAlign: "center",
-							marginBottom: 10,
-						}}
-					>
-						U = (W · T_d) / (T_d + RTT)
-					</div>
-
-					<div
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							fontSize: 12,
-							fontWeight: 800,
-							marginBottom: 5,
-						}}
-					>
-						<span style={{ color: C.textSecondary }}>
-							当前窗口 W = {isPipeline ? "4" : "1"}
-						</span>
-						<span
-							style={{
-								color: isPipeline ? C.emerald : C.rose,
-								fontFamily: FONT_MONO,
-							}}
-						>
-							U = {utilPct}%
-						</span>
-					</div>
-					<div
-						style={{
-							height: 12,
-							background: C.cardAlt,
-							borderRadius: 6,
-							overflow: "hidden",
-							border: `1px solid ${C.border}`,
-						}}
-					>
-						<div
-							style={{
-								width: `${utilPct}%`,
-								height: "100%",
-								background: isPipeline ? C.emerald : C.rose,
-								borderRadius: 6,
-							}}
-						/>
-					</div>
-					<div
-						style={{
-							fontSize: 11,
-							color: C.textSecondary,
-							marginTop: 7,
-							lineHeight: 1.45,
-						}}
-					>
-						{isPipeline
-							? "窗口扩至 W=4 后，一个 RTT 内连续发出 4 帧，利用率跃升 4 倍至 80%！"
-							: "停等协议每次仅 1 帧在途：U = 1 / (1 + 4) = 20%，高时延链路极度浪费。"}
-					</div>
-				</div>
-
-				{/* Mandatory 408 Formulas */}
-				<FormulaPanel activeProtocol={isPipeline ? "all" : "sw"} />
-			</div>
+			<RightSidebar
+				title="停等协议 → 流水线"
+				subtitle="W_T=1 瓶颈演示"
+				accent={C.indigo}
+				steps={CH01_STEPS}
+				beat={beat}
+				activeProtocol="sw"
+			/>
 		</div>
 	);
 };
 
 // ============================================================================
-// CHAPTER 2: GBN 回退 N 帧 (300..720 -> localFrame 0..420)
+// 9. CHAPTER 02: GBN 回退 N 帧 — 1080 FRAMES (6 STEPS × 180f)
 // ============================================================================
-const Chapter02Gbn: React.FC<{ localFrame: number }> = ({ localFrame }) => {
-	// Timeline:
-	// 10..55: Seq 0 flies down -> arrives 55 -> W_R slides 0->1 (55..72), ACK 0 flies up (60..105)
-	// 30..62: Seq 1 flies down -> LOST mid-flight at 62! Visible lost marker 62..195
-	// 55..105: Seq 2 flies down -> arrives 105 -> DISCARDED! Dup ACK 0 flies up (110..155)
-	// 80..130: Seq 3 flies down -> arrives 130 -> DISCARDED! Dup ACK 0 flies up (135..180)
-	// 105..125: ACK 0 arrives at Sender -> W_T slides 0->1 ([1..4])
-	// 115..210: Timer(Seq 1) counts up -> TIMEOUT at 210!
-	// 235..280: Retransmit Seq 1 -> arrives 280 -> W_R slides 1->2
-	// 260..305: Retransmit Seq 2 -> arrives 305 -> W_R slides 2->3
-	// 285..330: Retransmit Seq 3 -> arrives 330 -> W_R slides 3->4, Cumulative ACK 3 flies up (335..380)
-	// 380..405: ACK 3 arrives at Sender -> W_T slides 1->4 ([4..7])!
+const CH02_STEPS: TeachingStepInfo[] = [
+	{
+		stepTag: "Step 1/6",
+		title: "连发 0, 1, 2, 3 号帧，但 1 号帧在信道丢失！",
+		explainText:
+			"第 1 步：GBN 发送窗口 W_T=4、接收窗口 W_R=1。发送方连发 0,1,2,3 号帧，其中 0 号到达，1 号帧在信道中丢失！",
+		animateText:
+			"正在演示：0 号帧顺利到达接收方并交付；1 号帧在上方 DATA 通道中途丢失（×）；2, 3 号帧已发出待确认。",
+		summaryText:
+			"✓ 结论：0 号帧按序交付，接收窗口 W_R 移至 1（只认 1 号帧）；发送方为 1 号帧开启超时计时器。",
+		shortSummary: "连发 0..3：0 到达，1 号帧信道丢包",
+		badgeLabel: "丢包1",
+		badgeColor: C.roseDark,
+		badgeBg: C.roseBg,
+	},
+	{
+		stepTag: "Step 2/6",
+		title: "累计确认 ACK 0 返回，发送窗口滑至 1..4",
+		explainText:
+			"第 2 步：接收方发回 ACK 0（累计确认：0 号及之前均已收到），发送方收到后窗口右移 1 格到 1..4。",
+		animateText:
+			"正在演示：ACK 0 沿下方 ACK 通道返回发送方；0 号帧变为已确认，W_T 从 0..3 平滑右移至 1..4。",
+		summaryText:
+			"✓ 结论：发送窗口移至 1..4，但丢失的 1 号帧卡在窗头 base=1；此时乱序的 2 号帧即将到达接收方。",
+		shortSummary: "收到 ACK 0，发送窗口 W_T 右移至 1..4",
+		badgeLabel: "ACK0",
+		badgeColor: C.emeraldDark,
+		badgeBg: C.emeraldBg,
+	},
+	{
+		stepTag: "Step 3/6",
+		title: "2 号帧乱序到达 → W_R=1 丢弃并重发 ACK 0",
+		explainText:
+			"第 3 步：2 号帧到达接收方，但 GBN 的 W_R=1 没有任何乱序缓存！期望 1 ≠ 2，只能直接丢弃 2 号帧！",
+		animateText:
+			"正在演示：2 号帧到达后被标红丢弃；随后接收方沿下方 ACK 通道重发重复确认 ACK 0。",
+		summaryText:
+			"✓ 结论：2 号帧被直接丢弃，接收窗口 W_R 仍停在 1，重发 ACK 0 告诉发送方“1 号帧还没收到”。",
+		shortSummary: "W_R=1 丢弃乱序 2 号帧并重发 ACK 0",
+		badgeLabel: "丢弃2",
+		badgeColor: C.roseDark,
+		badgeBg: C.roseBg,
+	},
+	{
+		stepTag: "Step 4/6",
+		title: "3 号帧同样被丢弃 → 1 号帧计时器超时！",
+		explainText:
+			"第 4 步：3 号帧紧接着到达，同样因为 3 ≠ 1 被直接丢弃！此时发送方 1 号帧计时器走满触发超时。",
+		animateText:
+			"正在演示：3 号帧到达后同样被丢弃；底部 Timer(Seq 1) 进度走满 100% 触发超时警报！",
+		summaryText:
+			"✓ 结论：1 号帧超时！GBN 无法得知 2, 3 是否被丢弃，只能回退重传 base=1 起的全部已发未确认帧。",
+		shortSummary: "3 号帧再被丢弃，Timer(Seq 1) 超时",
+		badgeLabel: "超时!",
+		badgeColor: C.amberDark,
+		badgeBg: C.amberBg,
+	},
+	{
+		stepTag: "Step 5/6",
+		title: "GBN 整窗重传 1, 2, 3 号帧（回退 N 帧）",
+		explainText:
+			"第 5 步：发送方执行“回退 N 帧”：将 1, 2, 3 号帧全部重传！即使 2, 3 曾完好送达，也会浪费带宽重发。",
+		animateText:
+			"正在演示：1, 2, 3 号帧（橙色重传）沿上方 DATA 通道依次按序抵达接收方并全部交付！",
+		summaryText:
+			"✓ 结论：接收方按序收齐 1, 2, 3 号帧并交付上层，接收窗口 W_R 一口气右移至 4 号帧！",
+		shortSummary: "整窗重传 1, 2, 3 并按序交付（浪费带宽）",
+		badgeLabel: "整窗传",
+		badgeColor: C.amberDark,
+		badgeBg: C.amberBg,
+	},
+	{
+		stepTag: "Step 6/6",
+		title: "累计确认 ACK 3 返回，发送窗口直滑至 4..7",
+		explainText:
+			"第 6 步：GBN 支持累计确认！接收方只需发 1 个 ACK 3，就能一次性确认 1, 2, 3 号全部帧。",
+		animateText:
+			"正在演示：累计确认 ACK 3 沿下方 ACK 通道返回；发送方 1, 2, 3 全部变绿，W_T 一口气滑至 4..7。",
+		summaryText:
+			"✓ 结论：GBN 核心 = W_R=1 乱序丢弃 + 累计确认 + 超时整窗重传；窗口上限 W_T ≤ 2ⁿ - 1。",
+		shortSummary: "累计 ACK 3 使发送窗口 W_T 滑至 4..7",
+		badgeLabel: "累计ACK",
+		badgeColor: C.emeraldDark,
+		badgeBg: C.emeraldBg,
+	},
+];
 
-	const senderSlide1 = interpolate(localFrame, [105, 125], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const senderSlide2 = interpolate(localFrame, [380, 405], [0, 3], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const senderBase = senderSlide1 + senderSlide2;
+const Chapter02Gbn: React.FC<{
+	frame: number;
+	localFrame: number;
+	beat: BeatState;
+}> = ({ frame, beat }) => {
+	const { stepIdx, phase, beat2Progress } = beat;
+	const isExplain = phase === "explain";
+	const isAnimate = phase === "animate";
+	const isSummary = phase === "summary";
 
-	const rSlide0 = interpolate(localFrame, [55, 72], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const rSlide1 = interpolate(localFrame, [280, 294], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const rSlide2 = interpolate(localFrame, [305, 319], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const rSlide3 = interpolate(localFrame, [330, 344], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const receiverBase = rSlide0 + rSlide1 + rSlide2 + rSlide3;
+	const senderStates: SenderCellState[] = Array(8).fill("idle");
+	const receiverStates: ReceiverCellState[] = Array(8).fill("idle");
+	const packets: LanePacket[] = [];
 
-	const senderStates: SenderCellState[] = [
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-	];
-	const receiverStates: ReceiverCellState[] = [
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-	];
+	let senderBase = 0;
+	const senderSize = 4;
+	let receiverBase = 0;
+	const receiverSize = 1;
+	let focusSenderSlots: number[] = [];
+	let focusReceiverSlots: number[] = [];
+	let telemetryLeft = "GBN · base = 0 · nextSeq = 4 · expected = 0";
+	let timerInfo: DualLaneStageProps["timerInfo"] = null;
+	let statusChip: DualLaneStageProps["statusChip"] = null;
 
-	// Sender cell states
-	senderStates[0] =
-		localFrame >= 105 ? "acked" : localFrame >= 10 ? "inflight" : "ready";
-	if (localFrame >= 380) {
-		senderStates[1] = "acked";
-		senderStates[2] = "acked";
-		senderStates[3] = "acked";
+	if (stepIdx === 0) {
+		senderBase = 0;
+		senderStates[0] = isExplain ? "ready" : "inflight";
+		senderStates[1] = isExplain ? "ready" : isSummary ? "lost" : "inflight";
+		senderStates[2] = isExplain ? "ready" : "inflight";
+		senderStates[3] = isExplain ? "ready" : "inflight";
+
+		receiverBase = isSummary ? 1 : 0;
+		receiverStates[0] = isSummary ? "delivered" : "expected";
+		if (isSummary) receiverStates[1] = "expected";
+
+		if (isExplain) {
+			focusSenderSlots = [0, 1, 2, 3];
+			focusReceiverSlots = [0];
+		}
+		if (isAnimate) {
+			packets.push({
+				id: "gbn-d0",
+				kind: "data",
+				label: "Seq 0",
+				sublabel: "到达",
+				seqIndex: 0,
+				progress: beat2Progress,
+				status: "normal",
+			});
+			packets.push({
+				id: "gbn-d1-lost",
+				kind: "data",
+				label: "Seq 1",
+				sublabel: "信道丢包!",
+				seqIndex: 1,
+				progress: Math.min(0.52, beat2Progress * 0.9),
+				status: "lost",
+			});
+		}
+		telemetryLeft = `GBN · base = 0 · nextSeq = 4 · expected = ${isSummary ? 1 : 0}`;
+		timerInfo = isSummary
+			? { label: "Timer(Seq 1)", progress: 0.15, expired: false, color: C.amber }
+			: null;
+		if (!timerInfo) {
+			statusChip = {
+				text: "1 号帧在 DATA 通道中途丢失",
+				color: C.roseDark,
+				bg: C.roseBg,
+			};
+		}
+	} else if (stepIdx === 1) {
+		senderStates[0] = isSummary ? "acked" : "inflight";
+		senderStates[1] = "lost";
+		senderStates[2] = "inflight";
+		senderStates[3] = "inflight";
+		receiverBase = 1;
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "expected";
+
+		if (isSummary) {
+			senderBase = 1;
+			senderStates[4] = "ready";
+		} else if (isAnimate && beat2Progress > 0.75) {
+			senderBase = smoothRange(beat2Progress, 0.75, 1, 0, 1);
+		}
+		if (isExplain) {
+			focusSenderSlots = [0];
+			focusReceiverSlots = [0];
+		}
+		if (isAnimate) {
+			packets.push({
+				id: "gbn-a0",
+				kind: "ack",
+				label: "ACK 0",
+				sublabel: "累计确认",
+				seqIndex: 0,
+				progress: beat2Progress,
+				status: "cum-ack",
+			});
+		}
+		telemetryLeft = `GBN · base = ${isSummary ? 1 : 0} · nextSeq = 4 · expected = 1`;
+		timerInfo = {
+			label: "Timer(Seq 1)",
+			progress: isSummary ? 0.35 : 0.25,
+			expired: false,
+			color: C.amber,
+		};
+	} else if (stepIdx === 2) {
+		senderBase = 1;
+		senderStates[0] = "acked";
+		senderStates[1] = "lost";
+		senderStates[2] = "inflight";
+		senderStates[3] = "inflight";
 		senderStates[4] = "ready";
-		senderStates[5] = "ready";
-		senderStates[6] = "ready";
-		senderStates[7] = "ready";
-	} else if (localFrame >= 235) {
+
+		receiverBase = 1;
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "expected";
+
+		if (isExplain) {
+			focusReceiverSlots = [1, 2];
+		} else if (isAnimate) {
+			if (beat2Progress < 0.5) {
+				const p = beat2Progress / 0.5;
+				packets.push({
+					id: "gbn-d2",
+					kind: "data",
+					label: "Seq 2",
+					sublabel: "乱序到达",
+					seqIndex: 2,
+					progress: p,
+					status: "normal",
+				});
+				if (p > 0.75) receiverStates[2] = "discarded";
+			} else {
+				const p = (beat2Progress - 0.5) / 0.5;
+				receiverStates[2] = "discarded";
+				packets.push({
+					id: "gbn-dup-a0",
+					kind: "ack",
+					label: "ACK 0",
+					sublabel: "重复确认",
+					seqIndex: 2,
+					progress: p,
+					status: "dup-ack",
+				});
+			}
+		} else {
+			receiverStates[2] = "discarded";
+		}
+
+		telemetryLeft = "GBN · base = 1 · 期望 1 ≠ 2 → 丢弃 2 并重发 ACK 0";
+		timerInfo = {
+			label: "Timer(Seq 1)",
+			progress: isSummary ? 0.62 : isAnimate ? 0.45 + beat2Progress * 0.17 : 0.42,
+			expired: false,
+			color: C.amber,
+		};
+	} else if (stepIdx === 3) {
+		senderBase = 1;
+		senderStates[0] = "acked";
+		senderStates[1] = isSummary ? "retransmit" : "lost";
+		senderStates[2] = isSummary ? "retransmit" : "inflight";
+		senderStates[3] = isSummary ? "retransmit" : "inflight";
+		senderStates[4] = "ready";
+
+		receiverBase = 1;
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "expected";
+		receiverStates[2] = "discarded";
+
+		if (isExplain) {
+			focusReceiverSlots = [1, 3];
+		} else if (isAnimate) {
+			if (beat2Progress < 0.55) {
+				const p = beat2Progress / 0.55;
+				packets.push({
+					id: "gbn-d3",
+					kind: "data",
+					label: "Seq 3",
+					sublabel: "乱序到达",
+					seqIndex: 3,
+					progress: p,
+					status: "normal",
+				});
+				if (p > 0.75) receiverStates[3] = "discarded";
+			} else {
+				receiverStates[3] = "discarded";
+			}
+		} else {
+			receiverStates[3] = "discarded";
+		}
+
+		const tProg = isExplain
+			? 0.68
+			: isAnimate
+				? 0.68 + beat2Progress * 0.32
+				: 1;
+		telemetryLeft = "GBN · base = 1 · 3 号帧丢弃 → Timer(Seq 1) 超时!";
+		timerInfo = {
+			label: "Timer(Seq 1)",
+			progress: tProg,
+			expired: tProg >= 0.96,
+			color: C.rose,
+		};
+	} else if (stepIdx === 4) {
+		senderBase = 1;
+		senderStates[0] = "acked";
 		senderStates[1] = "retransmit";
-		senderStates[2] = localFrame >= 260 ? "retransmit" : "inflight";
-		senderStates[3] = localFrame >= 285 ? "retransmit" : "inflight";
+		senderStates[2] = "retransmit";
+		senderStates[3] = "retransmit";
 		senderStates[4] = "ready";
-	} else {
-		senderStates[1] =
-			localFrame >= 205 ? "lost" : localFrame >= 30 ? "inflight" : "ready";
-		senderStates[2] = localFrame >= 55 ? "inflight" : "ready";
-		senderStates[3] = localFrame >= 80 ? "inflight" : "ready";
-		if (localFrame >= 105) senderStates[4] = "ready";
-	}
 
-	// Receiver cell states
-	receiverStates[0] = localFrame >= 55 ? "delivered" : "expected";
-	if (localFrame >= 330) {
+		receiverStates[0] = "delivered";
+
+		if (isExplain) {
+			receiverBase = 1;
+			receiverStates[1] = "expected";
+			focusSenderSlots = [1, 2, 3];
+		} else if (isAnimate) {
+			receiverBase = beat2Progress > 0.85 ? smoothRange(beat2Progress, 0.85, 1, 1, 4) : 1;
+			receiverStates[1] = beat2Progress > 0.75 ? "delivered" : "expected";
+			if (beat2Progress > 0.82) receiverStates[2] = "delivered";
+			if (beat2Progress > 0.88) receiverStates[3] = "delivered";
+			[1, 2, 3].forEach((seq) => {
+				packets.push({
+					id: `gbn-retx-${seq}`,
+					kind: "data",
+					label: `Seq ${seq}`,
+					sublabel: "整窗重传",
+					seqIndex: seq,
+					progress: beat2Progress,
+					status: "retransmit",
+				});
+			});
+		} else {
+			receiverBase = 4;
+			receiverStates[1] = "delivered";
+			receiverStates[2] = "delivered";
+			receiverStates[3] = "delivered";
+			receiverStates[4] = "expected";
+		}
+
+		telemetryLeft = `GBN · 回退重传 1, 2, 3 · expected = ${isSummary ? 4 : 1}`;
+		statusChip = {
+			text: isSummary ? "1, 2, 3 按序收齐 → W_R 滑至 4" : "整窗重传 1, 2, 3（重复发送 2, 3）",
+			color: C.amberDark,
+			bg: C.amberBg,
+		};
+	} else {
+		// Step 6: Cumulative ACK 3 -> W_T slides 1..4 -> 4..7
+		receiverBase = 4;
+		receiverStates[0] = "delivered";
 		receiverStates[1] = "delivered";
 		receiverStates[2] = "delivered";
 		receiverStates[3] = "delivered";
 		receiverStates[4] = "expected";
-	} else if (localFrame >= 305) {
-		receiverStates[1] = "delivered";
-		receiverStates[2] = "delivered";
-		receiverStates[3] = "expected";
-	} else if (localFrame >= 280) {
-		receiverStates[1] = "delivered";
-		receiverStates[2] = "expected";
-	} else if (localFrame >= 55) {
-		receiverStates[1] = "expected";
-		if (localFrame >= 105 && localFrame < 145) receiverStates[2] = "discarded";
-		if (localFrame >= 130 && localFrame < 170) receiverStates[3] = "discarded";
-	}
 
-	// Flying packets
-	const packets: FlyingPacket[] = [];
-	if (localFrame >= 10 && localFrame < 55) {
-		packets.push({
-			id: "gbn-d0",
-			kind: "data",
-			label: "Seq 0",
-			seqIndex: 0,
-			progress: (localFrame - 10) / 45,
-			status: "normal",
-		});
-	}
-	if (localFrame >= 60 && localFrame < 105) {
-		packets.push({
-			id: "gbn-a0",
-			kind: "ack",
-			label: "ACK 0",
-			seqIndex: 0,
-			progress: (localFrame - 60) / 45,
-			status: "normal",
-		});
-	}
-	// Seq 1 lost mid-flight
-	if (localFrame >= 30 && localFrame < 205) {
-		const isLostYet = localFrame >= 62;
-		const p1 = isLostYet ? 0.52 : ((localFrame - 30) / 32) * 0.52;
-		const lostOp = isLostYet
-			? interpolate(localFrame, [175, 205], [1, 0], {
-					extrapolateLeft: "clamp",
-					extrapolateRight: "clamp",
-				})
-			: 1;
-		packets.push({
-			id: "gbn-d1-lost",
-			kind: "data",
-			label: "Seq 1",
-			sublabel: isLostYet ? "丢失!" : undefined,
-			seqIndex: 1,
-			progress: p1,
-			status: isLostYet ? "lost" : "normal",
-			opacity: lostOp,
-		});
-	}
-	// Out-of-order Seq 2 & 3
-	if (localFrame >= 55 && localFrame < 105) {
-		packets.push({
-			id: "gbn-d2",
-			kind: "data",
-			label: "Seq 2",
-			seqIndex: 2,
-			progress: (localFrame - 55) / 50,
-			status: "normal",
-		});
-	}
-	if (localFrame >= 110 && localFrame < 155) {
-		packets.push({
-			id: "gbn-da0-2",
-			kind: "ack",
-			label: "ACK 0",
-			sublabel: "重复确认",
-			seqIndex: 2,
-			progress: (localFrame - 110) / 45,
-			status: "dup-ack",
-		});
-	}
-	if (localFrame >= 80 && localFrame < 130) {
-		packets.push({
-			id: "gbn-d3",
-			kind: "data",
-			label: "Seq 3",
-			seqIndex: 3,
-			progress: (localFrame - 80) / 50,
-			status: "normal",
-		});
-	}
-	if (localFrame >= 135 && localFrame < 180) {
-		packets.push({
-			id: "gbn-da0-3",
-			kind: "ack",
-			label: "ACK 0",
-			sublabel: "重复确认",
-			seqIndex: 3,
-			progress: (localFrame - 135) / 45,
-			status: "dup-ack",
-		});
-	}
-	// Retransmit 1, 2, 3
-	if (localFrame >= 235 && localFrame < 280) {
-		packets.push({
-			id: "gbn-r1",
-			kind: "data",
-			label: "Seq 1",
-			sublabel: "重传",
-			seqIndex: 1,
-			progress: (localFrame - 235) / 45,
-			status: "retransmit",
-		});
-	}
-	if (localFrame >= 260 && localFrame < 305) {
-		packets.push({
-			id: "gbn-r2",
-			kind: "data",
-			label: "Seq 2",
-			sublabel: "整窗重传",
-			seqIndex: 2,
-			progress: (localFrame - 260) / 45,
-			status: "retransmit",
-		});
-	}
-	if (localFrame >= 285 && localFrame < 330) {
-		packets.push({
-			id: "gbn-r3",
-			kind: "data",
-			label: "Seq 3",
-			sublabel: "整窗重传",
-			seqIndex: 3,
-			progress: (localFrame - 285) / 45,
-			status: "retransmit",
-		});
-	}
-	// Cumulative ACK 3
-	if (localFrame >= 335 && localFrame < 380) {
-		packets.push({
-			id: "gbn-cum3",
-			kind: "ack",
-			label: "ACK 3",
-			sublabel: "累计确认",
-			seqIndex: 3,
-			progress: (localFrame - 335) / 45,
-			status: "cum-ack",
-		});
-	}
+		senderStates[0] = "acked";
+		if (isExplain) {
+			senderBase = 1;
+			senderStates[1] = "inflight";
+			senderStates[2] = "inflight";
+			senderStates[3] = "inflight";
+			senderStates[4] = "ready";
+			focusSenderSlots = [1, 2, 3];
+		} else if (isAnimate) {
+			senderBase = beat2Progress > 0.72 ? smoothRange(beat2Progress, 0.72, 1, 1, 4) : 1;
+			const done = beat2Progress > 0.78;
+			senderStates[1] = done ? "acked" : "inflight";
+			senderStates[2] = done ? "acked" : "inflight";
+			senderStates[3] = done ? "acked" : "inflight";
+			senderStates[4] = "ready";
+			if (done) {
+				senderStates[5] = "ready";
+				senderStates[6] = "ready";
+				senderStates[7] = "ready";
+			}
+			packets.push({
+				id: "gbn-cum-a3",
+				kind: "ack",
+				label: "ACK 3",
+				sublabel: "累计确认",
+				seqIndex: 3,
+				progress: beat2Progress,
+				status: "cum-ack",
+			});
+		} else {
+			senderBase = 4;
+			senderStates[1] = "acked";
+			senderStates[2] = "acked";
+			senderStates[3] = "acked";
+			senderStates[4] = "ready";
+			senderStates[5] = "ready";
+			senderStates[6] = "ready";
+			senderStates[7] = "ready";
+		}
 
-	// Discard toast
-	let discardToast: { seqIndex: number; text: string; opacity: number } | null =
-		null;
-	if (localFrame >= 105 && localFrame < 132) {
-		discardToast = {
-			seqIndex: 2,
-			text: "期望 1 ≠ 2 → 丢弃!",
-			opacity: fadeProgress(localFrame, 105, 8),
-		};
-	} else if (localFrame >= 132 && localFrame < 165) {
-		discardToast = {
-			seqIndex: 3,
-			text: "期望 1 ≠ 3 → 丢弃!",
-			opacity: fadeProgress(localFrame, 132, 8),
+		telemetryLeft = `GBN · 累计 ACK 3 确认 1..3 · base = ${isSummary ? 4 : 1}`;
+		statusChip = {
+			text: "W_T ≤ 2ⁿ - 1 (= 7), W_R = 1",
+			color: C.emeraldDark,
+			bg: C.emeraldBg,
 		};
 	}
-
-	// Channel banner
-	let bannerText = "发送端连发窗口内 4 帧 (0, 1, 2, 3)";
-	let bannerColor: string = C.sky;
-	let bannerBg: string = C.skyBg;
-	if (localFrame >= 380) {
-		bannerText = "收到累计 ACK 3：帧 1,2,3 一次确认，窗口滑至 [4..7]";
-		bannerColor = C.emerald;
-		bannerBg = C.emeraldBg;
-	} else if (localFrame >= 235) {
-		bannerText = "回退 N 帧：即使 2,3 曾到达过，也必须整窗重传 1, 2, 3";
-		bannerColor = C.amber;
-		bannerBg = C.amberBg;
-	} else if (localFrame >= 205) {
-		bannerText = "帧 1 定时器超时！触发 Go-Back-N 整窗重传";
-		bannerColor = C.rose;
-		bannerBg = C.roseBg;
-	} else if (localFrame >= 105) {
-		bannerText = "接收端 W_R=1 无法缓存：丢弃乱序 2,3 并重发 ACK 0";
-		bannerColor = C.rose;
-		bannerBg = C.roseBg;
-	} else if (localFrame >= 62) {
-		bannerText = "帧 1 在信道中途丢失 (×)，后续帧 2,3 继续到达";
-		bannerColor = C.rose;
-		bannerBg = C.roseBg;
-	}
-
-	const timerInfo =
-		localFrame >= 105 && localFrame < 240
-			? {
-					label: "Timer(Seq 1)",
-					progress: interpolate(localFrame, [105, 205], [0.15, 1], {
-						extrapolateLeft: "clamp",
-						extrapolateRight: "clamp",
-					}),
-					expired: localFrame >= 205,
-					color: C.amber,
-				}
-			: null;
-
-	const events = [
-		{
-			t: 10,
-			tag: "发送",
-			text: "连发帧 0, 1, 2, 3；帧 0 到达并返回 ACK 0",
-			color: C.sky,
-		},
-		{
-			t: 62,
-			tag: "丢失",
-			text: "帧 1 信道丢失 (×)；帧 2, 3 乱序到达",
-			color: C.rose,
-		},
-		{
-			t: 105,
-			tag: "丢弃",
-			text: "W_R=1 仅期望 1 → 丢弃 2, 3 并重发重复 ACK 0",
-			color: C.rose,
-		},
-		{
-			t: 205,
-			tag: "重传",
-			text: "帧 1 超时 → 回退整窗重传 1, 2, 3（浪费带宽）",
-			color: C.amber,
-		},
-		{
-			t: 335,
-			tag: "累计",
-			text: "按序收齐 1,2,3 → 累计 ACK 3 使发送窗滑至 4..7",
-			color: C.emerald,
-		},
-	];
-
-	const activeIdx = events.reduce(
-		(acc, ev, idx) => (localFrame >= ev.t ? idx : acc),
-		0,
-	);
 
 	return (
-		<div style={{ display: "flex", gap: 16, height: "100%" }}>
-			{/* LEFT: GBN DUAL-LANE */}
-			<div style={{ flex: "1 1 0%", minWidth: 0 }}>
+		<div style={{ display: "flex", gap: 14, height: "100%", minHeight: 0 }}>
+			<div style={{ flex: 1, minWidth: 0, height: "100%" }}>
 				<DualLaneStage
+					frame={frame}
 					protocolTag="GBN (W_T = 4, W_R = 1)"
 					protocolColor={C.rose}
 					protocolBg={C.roseBg}
 					senderBase={senderBase}
-					senderSize={4}
+					senderSize={senderSize}
 					receiverBase={receiverBase}
-					receiverSize={1}
+					receiverSize={receiverSize}
 					senderStates={senderStates}
 					receiverStates={receiverStates}
 					packets={packets}
-					channelBanner={{
-						text: bannerText,
-						color: bannerColor,
-						bg: bannerBg,
-					}}
+					focusSenderSlots={focusSenderSlots}
+					focusReceiverSlots={focusReceiverSlots}
+					focusColor={C.amber}
+					telemetryLeft={telemetryLeft}
 					timerInfo={timerInfo}
-					discardToast={discardToast}
+					statusChip={statusChip}
 				/>
 			</div>
-
-			{/* RIGHT: LIVE GBN STATE & FORMULAS */}
-			<div
-				style={{
-					width: 400,
-					flexShrink: 0,
-					display: "flex",
-					flexDirection: "column",
-					gap: 11,
-				}}
-			>
-				{/* Live Execution Trace */}
-				<div
-					style={{
-						background: C.card,
-						border: `1.5px solid ${C.border}`,
-						borderRadius: 12,
-						padding: "11px 13px",
-						flex: 1,
-						display: "flex",
-						flexDirection: "column",
-					}}
-				>
-					<SectionHeader
-						title="GBN 实时状态追踪"
-						subtitle={`Base=${Math.round(senderBase)} · Exp=${Math.round(receiverBase)}`}
-						accent={C.rose}
-					/>
-					<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-						{events.map((ev, idx) => {
-							const reached = localFrame >= ev.t;
-							const isCurrent = idx === activeIdx;
-							const borderCol: string = isCurrent ? ev.color : C.border;
-							const bgCol: string = isCurrent ? "#FFFFFF" : C.cardAlt;
-							return (
-								<div
-									key={ev.tag}
-									style={{
-										display: "flex",
-										alignItems: "center",
-										gap: 8,
-										padding: "6px 9px",
-										borderRadius: 8,
-										background: bgCol,
-										border: `1.5px solid ${borderCol}`,
-										opacity: reached ? 1 : 0.35,
-									}}
-								>
-									<span
-										style={{
-											fontSize: 10,
-											fontWeight: 800,
-											color: "#FFFFFF",
-											background: reached ? ev.color : C.textMuted,
-											padding: "2px 6px",
-											borderRadius: 5,
-											flexShrink: 0,
-										}}
-									>
-										{ev.tag}
-									</span>
-									<span
-										style={{
-											fontSize: 11.5,
-											fontWeight: isCurrent ? 700 : 600,
-											color: isCurrent ? C.textPrimary : C.textSecondary,
-											lineHeight: 1.35,
-										}}
-									>
-										{ev.text}
-									</span>
-								</div>
-							);
-						})}
-					</div>
-				</div>
-
-				{/* Highlighted GBN Formula */}
-				<FormulaPanel activeProtocol="gbn" />
-			</div>
+			<RightSidebar
+				title="GBN 实时状态追踪"
+				subtitle="W_R=1 · 整窗重传"
+				accent={C.rose}
+				steps={CH02_STEPS}
+				beat={beat}
+				activeProtocol="gbn"
+			/>
 		</div>
 	);
 };
 
 // ============================================================================
-// CHAPTER 3: SR 选择重传 (720..1140 -> localFrame 0..420)
+// 10. CHAPTER 03: SR 选择重传 — 1080 FRAMES (6 STEPS × 180f)
 // ============================================================================
-const Chapter03Sr: React.FC<{ localFrame: number }> = ({ localFrame }) => {
-	// Timeline:
-	// 10..55: Seq 0 flies down -> arrives 55 -> W_R slides 0->1 ([1..4]), ACK 0 flies up (60..105)
-	// 30..62: Seq 1 flies down -> LOST mid-flight at 62!
-	// 55..105: Seq 2 flies down -> arrives 105 -> BUFFERED (amber 缓存), individual ACK 2 up (110..155)
-	// 80..130: Seq 3 flies down -> arrives 130 -> BUFFERED (amber 缓存), individual ACK 3 up (135..180)
-	// 105..125: ACK 0 arrives at Sender -> W_T slides 0->1 ([1..4])
-	// 155: ACK 2 arrives -> Sender marks 2 acked (individually!)
-	// 180: ACK 3 arrives -> Sender marks 3 acked (individually!)
-	// 205: Per-frame Timer(Seq 1) expires!
-	// 235..290: Sender retransmits ONLY Seq 1!
-	// 290: Seq 1 arrives -> Receiver merges 1,2,3 and delivers together! W_R slides 1->4 ([4..7])!
-	// 305..355: ACK 1 flies up -> arrives 355 -> Sender slides W_T 1->4 ([4..7])!
+const CH03_STEPS: TeachingStepInfo[] = [
+	{
+		stepTag: "Step 1/6",
+		title: "SR 设 W_T=4, W_R=4：同样连发，1 号帧丢失！",
+		explainText:
+			"第 1 步：SR 将接收窗口扩大到 W_R=4（带乱序缓存）。同样连发 0,1,2,3：0 号顺利到达，1 号帧丢包！",
+		animateText:
+			"正在演示：0 号帧到达接收方交付；1 号帧在上方 DATA 通道中途丢失（×），与刚才 GBN 场景完全一致。",
+		summaryText:
+			"✓ 结论：0 号帧交付，接收窗口 W_R 移至 1..4；由于 2, 3 号帧也在 W_R 内，接下来不会被丢弃！",
+		shortSummary: "W_T=4, W_R=4：0 到达，1 号帧丢包",
+		badgeLabel: "丢包1",
+		badgeColor: C.roseDark,
+		badgeBg: C.roseBg,
+	},
+	{
+		stepTag: "Step 2/6",
+		title: "逐帧确认 ACK 0 返回，发送窗口滑至 1..4",
+		explainText:
+			"第 2 步：SR 采用逐帧确认（无累计 ACK）。ACK 0 返回后，发送方确认 0 号帧并将 W_T 右移至 1..4。",
+		animateText:
+			"正在演示：单帧 ACK 0 沿下方 ACK 通道返回发送方；0 号帧变绿，W_T 滑至 1..4，每帧独立计时。",
+		summaryText:
+			"✓ 结论：双方窗口对齐 1..4，1 号帧卡在窗头；现在看看乱序到达的 2 号帧在 SR 里如何处理！",
+		shortSummary: "单帧 ACK 0 返回，W_T 滑至 1..4",
+		badgeLabel: "ACK0",
+		badgeColor: C.emeraldDark,
+		badgeBg: C.emeraldBg,
+	},
+	{
+		stepTag: "Step 3/6",
+		title: "2 号帧乱序到达 → 缓存不丢弃，单发 ACK 2！",
+		explainText:
+			"第 3 步：核心区别！2 号帧虽乱序，但落在接收窗口 [1..4] 内 → 接收方将其缓存，并单发 ACK 2！",
+		animateText:
+			"正在演示：2 号帧落入接收方缓存（橙色），随后下方 ACK 通道返回单帧 ACK 2，发送方 2 号标记已确认！",
+		summaryText:
+			"✓ 结论：2 号帧已被缓存且发送端已确认，但因窗头 1 号未到，双方窗口暂时停在 base=1 等待补齐。",
+		shortSummary: "接收端缓存 2 号帧并单发 ACK 2",
+		badgeLabel: "缓存2",
+		badgeColor: C.amberDark,
+		badgeBg: C.amberBg,
+	},
+	{
+		stepTag: "Step 4/6",
+		title: "3 号帧同样缓存并 ACK 3，仅 1 号帧独立超时",
+		explainText:
+			"第 4 步：3 号帧到达同样被缓存并回复 ACK 3！随后仅 1 号帧的独立计时器超时，2, 3 号帧不受影响。",
+		animateText:
+			"正在演示：3 号帧进入缓存并返回 ACK 3；底部仅 Timer(Seq 1) 走满 100% 触发单帧超时！",
+		summaryText:
+			"✓ 结论：发送方 2, 3 号帧早已变绿确认，超时只需单独重传 1 号帧，彻底省去无谓重传！",
+		shortSummary: "缓存 3 号帧并 ACK 3，仅 1 号帧超时",
+		badgeLabel: "缓存3",
+		badgeColor: C.amberDark,
+		badgeBg: C.amberBg,
+	},
+	{
+		stepTag: "Step 5/6",
+		title: "仅单帧重传 1 号帧 → 触发 1, 2, 3 合并交付！",
+		explainText:
+			"第 5 步：发送方仅重传丢失的 1 号帧！它一到达，就与缓存中的 2, 3 拼成连续序列，一口气合并交付！",
+		animateText:
+			"正在演示：仅 1 号帧沿上方 DATA 通道重传到达，瞬间触发 1, 2, 3 合并变绿交付，W_R 跳至 4..7！",
+		summaryText:
+			"✓ 结论：1, 2, 3 一次性合并交付上层，接收窗口 W_R 直接跳过已缓存帧，右移至 4..7！",
+		shortSummary: "单帧重传 1 → 触发 1, 2, 3 合并交付",
+		badgeLabel: "单帧传",
+		badgeColor: C.emeraldDark,
+		badgeBg: C.emeraldBg,
+	},
+	{
+		stepTag: "Step 6/6",
+		title: "单帧 ACK 1 返回，发送窗口连跳至 4..7！",
+		explainText:
+			"第 6 步：接收方回复单帧 ACK 1。发送方收到后发现 1, 2, 3 全部已确认，发送窗口 W_T 立刻连跳至 4..7！",
+		animateText:
+			"正在演示：ACK 1 沿下方 ACK 通道返回，1 号帧变绿，W_T 跨过早已确认的 2, 3 直接滑至 4..7！",
+		summaryText:
+			"✓ 结论：SR 核心 = 乱序缓存 + 逐帧确认 + 单帧重传；408 必背 W_T + W_R ≤ 2ⁿ，最大 W_max = 2ⁿ⁻¹。",
+		shortSummary: "收到 ACK 1，W_T 跨过 2, 3 连跳至 4..7",
+		badgeLabel: "连跳窗",
+		badgeColor: C.emeraldDark,
+		badgeBg: C.emeraldBg,
+	},
+];
 
-	const sSlide1 = interpolate(localFrame, [105, 125], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const sSlide2 = interpolate(localFrame, [355, 385], [0, 3], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const senderBase = sSlide1 + sSlide2;
+const Chapter03Sr: React.FC<{
+	frame: number;
+	localFrame: number;
+	beat: BeatState;
+}> = ({ frame, beat }) => {
+	const { stepIdx, phase, beat2Progress } = beat;
+	const isExplain = phase === "explain";
+	const isAnimate = phase === "animate";
+	const isSummary = phase === "summary";
 
-	const rSlide1 = interpolate(localFrame, [55, 72], [0, 1], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const rSlide2 = interpolate(localFrame, [300, 330], [0, 3], {
-		extrapolateLeft: "clamp",
-		extrapolateRight: "clamp",
-		easing: easeInOutCubic,
-	});
-	const receiverBase = rSlide1 + rSlide2;
+	const senderStates: SenderCellState[] = Array(8).fill("idle");
+	const receiverStates: ReceiverCellState[] = Array(8).fill("idle");
+	const packets: LanePacket[] = [];
 
-	const senderStates: SenderCellState[] = [
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-	];
-	const receiverStates: ReceiverCellState[] = [
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-		"idle",
-	];
+	let senderBase = 0;
+	const senderSize = 4;
+	let receiverBase = 0;
+	const receiverSize = 4;
+	let focusSenderSlots: number[] = [];
+	let focusReceiverSlots: number[] = [];
+	let telemetryLeft = "SR · W_T=4, W_R=4 · base = 0 · rcv_base = 0";
+	let timerInfo: DualLaneStageProps["timerInfo"] = null;
+	let statusChip: DualLaneStageProps["statusChip"] = null;
 
-	// Sender cell states
-	senderStates[0] =
-		localFrame >= 105 ? "acked" : localFrame >= 10 ? "inflight" : "ready";
-	if (localFrame >= 355) {
-		senderStates[1] = "acked";
+	if (stepIdx === 0) {
+		senderBase = 0;
+		senderStates[0] = isExplain ? "ready" : "inflight";
+		senderStates[1] = isExplain ? "ready" : isSummary ? "lost" : "inflight";
+		senderStates[2] = isExplain ? "ready" : "inflight";
+		senderStates[3] = isExplain ? "ready" : "inflight";
+
+		receiverBase = isSummary ? 1 : 0;
+		receiverStates[0] = isSummary ? "delivered" : "expected";
+		receiverStates[1] = "expected";
+		receiverStates[2] = "expected";
+		receiverStates[3] = "expected";
+		if (isSummary) receiverStates[4] = "expected";
+
+		if (isExplain) {
+			focusSenderSlots = [0, 1, 2, 3];
+			focusReceiverSlots = [0, 1, 2, 3];
+		}
+		if (isAnimate) {
+			packets.push({
+				id: "sr-d0",
+				kind: "data",
+				label: "Seq 0",
+				sublabel: "到达",
+				seqIndex: 0,
+				progress: beat2Progress,
+				status: "normal",
+			});
+			packets.push({
+				id: "sr-d1-lost",
+				kind: "data",
+				label: "Seq 1",
+				sublabel: "信道丢包!",
+				seqIndex: 1,
+				progress: Math.min(0.52, beat2Progress * 0.9),
+				status: "lost",
+			});
+		}
+		telemetryLeft = `SR · base = 0 · rcv_base = ${isSummary ? 1 : 0} · 接收窗口支持乱序缓存`;
+		statusChip = {
+			text: isSummary ? "W_R=[1..4] 准备缓存乱序帧" : "同场景：1 号帧在 DATA 通道丢包",
+			color: C.emeraldDark,
+			bg: C.emeraldBg,
+		};
+	} else if (stepIdx === 1) {
+		senderStates[0] = isSummary ? "acked" : "inflight";
+		senderStates[1] = "lost";
+		senderStates[2] = "inflight";
+		senderStates[3] = "inflight";
+		receiverBase = 1;
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "expected";
+		receiverStates[2] = "expected";
+		receiverStates[3] = "expected";
+		receiverStates[4] = "expected";
+
+		if (isSummary) {
+			senderBase = 1;
+			senderStates[4] = "ready";
+		} else if (isAnimate && beat2Progress > 0.75) {
+			senderBase = smoothRange(beat2Progress, 0.75, 1, 0, 1);
+		}
+		if (isExplain) {
+			focusSenderSlots = [0];
+		}
+		if (isAnimate) {
+			packets.push({
+				id: "sr-a0",
+				kind: "ack",
+				label: "ACK 0",
+				sublabel: "逐帧确认",
+				seqIndex: 0,
+				progress: beat2Progress,
+				status: "sr-ack",
+			});
+		}
+		telemetryLeft = `SR · base = ${isSummary ? 1 : 0} · rcv_base = 1 · 每帧独立计时`;
+		timerInfo = {
+			label: "Timer(Seq 1)",
+			progress: isSummary ? 0.35 : 0.22,
+			expired: false,
+			color: C.amber,
+		};
+	} else if (stepIdx === 2) {
+		senderBase = 1;
+		receiverBase = 1;
+		senderStates[0] = "acked";
+		senderStates[1] = "lost";
+		senderStates[2] = isSummary ? "acked" : "inflight";
+		senderStates[3] = "inflight";
+		senderStates[4] = "ready";
+
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "expected";
+		receiverStates[2] = isExplain ? "expected" : "buffered";
+		receiverStates[3] = "expected";
+		receiverStates[4] = "expected";
+
+		if (isExplain) {
+			focusReceiverSlots = [2];
+		} else if (isAnimate) {
+			if (beat2Progress < 0.5) {
+				const p = beat2Progress / 0.5;
+				receiverStates[2] = p > 0.75 ? "buffered" : "expected";
+				packets.push({
+					id: "sr-d2",
+					kind: "data",
+					label: "Seq 2",
+					sublabel: "乱序到达",
+					seqIndex: 2,
+					progress: p,
+					status: "normal",
+				});
+			} else {
+				const p = (beat2Progress - 0.5) / 0.5;
+				receiverStates[2] = "buffered";
+				if (p > 0.85) senderStates[2] = "acked";
+				packets.push({
+					id: "sr-a2",
+					kind: "ack",
+					label: "ACK 2",
+					sublabel: "单帧确认",
+					seqIndex: 2,
+					progress: p,
+					status: "sr-ack",
+				});
+			}
+		}
+
+		telemetryLeft = "SR · 2 号帧落入 W_R=[1..4] → 缓存并单发 ACK 2";
+		timerInfo = {
+			label: "Timer(Seq 1)",
+			progress: isSummary ? 0.62 : 0.45,
+			expired: false,
+			color: C.amber,
+		};
+	} else if (stepIdx === 3) {
+		senderBase = 1;
+		receiverBase = 1;
+		senderStates[0] = "acked";
+		senderStates[1] = isSummary ? "retransmit" : "lost";
+		senderStates[2] = "acked";
+		senderStates[3] = isSummary ? "acked" : "inflight";
+		senderStates[4] = "ready";
+
+		receiverStates[0] = "delivered";
+		receiverStates[1] = "expected";
+		receiverStates[2] = "buffered";
+		receiverStates[3] = isExplain ? "expected" : "buffered";
+		receiverStates[4] = "expected";
+
+		if (isExplain) {
+			focusReceiverSlots = [3];
+			focusSenderSlots = [1];
+		} else if (isAnimate) {
+			if (beat2Progress < 0.5) {
+				const p = beat2Progress / 0.5;
+				receiverStates[3] = p > 0.75 ? "buffered" : "expected";
+				packets.push({
+					id: "sr-d3",
+					kind: "data",
+					label: "Seq 3",
+					sublabel: "乱序到达",
+					seqIndex: 3,
+					progress: p,
+					status: "normal",
+				});
+			} else {
+				const p = (beat2Progress - 0.5) / 0.5;
+				receiverStates[3] = "buffered";
+				if (p > 0.85) senderStates[3] = "acked";
+				packets.push({
+					id: "sr-a3",
+					kind: "ack",
+					label: "ACK 3",
+					sublabel: "单帧确认",
+					seqIndex: 3,
+					progress: p,
+					status: "sr-ack",
+				});
+			}
+		}
+
+		const tProg = isExplain
+			? 0.68
+			: isAnimate
+				? 0.68 + beat2Progress * 0.32
+				: 1;
+		telemetryLeft = "SR · 2, 3 已缓存并确认 · 仅 Timer(Seq 1) 超时!";
+		timerInfo = {
+			label: "Timer(Seq 1)",
+			progress: tProg,
+			expired: tProg >= 0.96,
+			color: C.rose,
+		};
+	} else if (stepIdx === 4) {
+		senderBase = 1;
+		senderStates[0] = "acked";
+		senderStates[1] = "retransmit";
 		senderStates[2] = "acked";
 		senderStates[3] = "acked";
 		senderStates[4] = "ready";
-		senderStates[5] = "ready";
-		senderStates[6] = "ready";
-		senderStates[7] = "ready";
-	} else {
-		senderStates[1] =
-			localFrame >= 235
-				? "retransmit"
-				: localFrame >= 205
-					? "lost"
-					: localFrame >= 30
-						? "inflight"
-						: "ready";
-		senderStates[2] =
-			localFrame >= 155 ? "acked" : localFrame >= 55 ? "inflight" : "ready";
-		senderStates[3] =
-			localFrame >= 180 ? "acked" : localFrame >= 80 ? "inflight" : "ready";
-		if (localFrame >= 105) senderStates[4] = "ready";
-	}
 
-	// Receiver cell states
-	receiverStates[0] = localFrame >= 55 ? "delivered" : "expected";
-	if (localFrame >= 290) {
+		receiverStates[0] = "delivered";
+
+		if (isExplain) {
+			receiverBase = 1;
+			receiverStates[1] = "expected";
+			receiverStates[2] = "buffered";
+			receiverStates[3] = "buffered";
+			receiverStates[4] = "expected";
+			focusSenderSlots = [1];
+			focusReceiverSlots = [1, 2, 3];
+		} else if (isAnimate) {
+			const merged = beat2Progress > 0.78;
+			receiverBase = merged ? smoothRange(beat2Progress, 0.78, 1, 1, 4) : 1;
+			receiverStates[1] = merged ? "delivered" : "expected";
+			receiverStates[2] = merged ? "delivered" : "buffered";
+			receiverStates[3] = merged ? "delivered" : "buffered";
+			receiverStates[4] = "expected";
+			if (merged) {
+				receiverStates[5] = "expected";
+				receiverStates[6] = "expected";
+				receiverStates[7] = "expected";
+			}
+			packets.push({
+				id: "sr-retx-1",
+				kind: "data",
+				label: "Seq 1",
+				sublabel: "单帧重传",
+				seqIndex: 1,
+				progress: beat2Progress,
+				status: "retransmit",
+			});
+		} else {
+			receiverBase = 4;
+			receiverStates[1] = "delivered";
+			receiverStates[2] = "delivered";
+			receiverStates[3] = "delivered";
+			receiverStates[4] = "expected";
+			receiverStates[5] = "expected";
+			receiverStates[6] = "expected";
+			receiverStates[7] = "expected";
+		}
+
+		telemetryLeft = `SR · 仅重传 1 号帧 · 1, 2, 3 合并交付 → rcv_base = ${isSummary ? 4 : 1}`;
+		statusChip = {
+			text: isSummary ? "1, 2, 3 合并交付！W_R 跳至 4..7" : "只传 1 号帧，绝不重发 2, 3！",
+			color: C.emeraldDark,
+			bg: C.emeraldBg,
+		};
+	} else {
+		// Step 6: Single ACK 1 -> W_T jumps 1..4 -> 4..7
+		receiverBase = 4;
+		receiverStates[0] = "delivered";
 		receiverStates[1] = "delivered";
 		receiverStates[2] = "delivered";
 		receiverStates[3] = "delivered";
@@ -1849,527 +2706,388 @@ const Chapter03Sr: React.FC<{ localFrame: number }> = ({ localFrame }) => {
 		receiverStates[5] = "expected";
 		receiverStates[6] = "expected";
 		receiverStates[7] = "expected";
-	} else {
-		receiverStates[1] = "expected";
-		receiverStates[2] = localFrame >= 105 ? "buffered" : "expected";
-		receiverStates[3] = localFrame >= 130 ? "buffered" : "expected";
-		if (localFrame >= 55) receiverStates[4] = "expected";
-	}
 
-	const packets: FlyingPacket[] = [];
-	if (localFrame >= 10 && localFrame < 55) {
-		packets.push({
-			id: "sr-d0",
-			kind: "data",
-			label: "Seq 0",
-			seqIndex: 0,
-			progress: (localFrame - 10) / 45,
-			status: "normal",
-		});
-	}
-	if (localFrame >= 60 && localFrame < 105) {
-		packets.push({
-			id: "sr-a0",
-			kind: "ack",
-			label: "ACK 0",
-			seqIndex: 0,
-			progress: (localFrame - 60) / 45,
-			status: "sr-ack",
-		});
-	}
-	// Seq 1 lost mid-flight
-	if (localFrame >= 30 && localFrame < 205) {
-		const isLostYet = localFrame >= 62;
-		const p1 = isLostYet ? 0.52 : ((localFrame - 30) / 32) * 0.52;
-		const lostOp = isLostYet
-			? interpolate(localFrame, [175, 205], [1, 0], {
-					extrapolateLeft: "clamp",
-					extrapolateRight: "clamp",
-				})
-			: 1;
-		packets.push({
-			id: "sr-d1-lost",
-			kind: "data",
-			label: "Seq 1",
-			sublabel: isLostYet ? "丢失!" : undefined,
-			seqIndex: 1,
-			progress: p1,
-			status: isLostYet ? "lost" : "normal",
-			opacity: lostOp,
-		});
-	}
-	// Seq 2 & 3 buffered + individual ACK 2, ACK 3
-	if (localFrame >= 55 && localFrame < 105) {
-		packets.push({
-			id: "sr-d2",
-			kind: "data",
-			label: "Seq 2",
-			seqIndex: 2,
-			progress: (localFrame - 55) / 50,
-			status: "normal",
-		});
-	}
-	if (localFrame >= 110 && localFrame < 155) {
-		packets.push({
-			id: "sr-a2",
-			kind: "ack",
-			label: "ACK 2",
-			sublabel: "单独确认",
-			seqIndex: 2,
-			progress: (localFrame - 110) / 45,
-			status: "sr-ack",
-		});
-	}
-	if (localFrame >= 80 && localFrame < 130) {
-		packets.push({
-			id: "sr-d3",
-			kind: "data",
-			label: "Seq 3",
-			seqIndex: 3,
-			progress: (localFrame - 80) / 50,
-			status: "normal",
-		});
-	}
-	if (localFrame >= 135 && localFrame < 180) {
-		packets.push({
-			id: "sr-a3",
-			kind: "ack",
-			label: "ACK 3",
-			sublabel: "单独确认",
-			seqIndex: 3,
-			progress: (localFrame - 135) / 45,
-			status: "sr-ack",
-		});
-	}
-	// Selective retransmit ONLY Seq 1!
-	if (localFrame >= 235 && localFrame < 290) {
-		packets.push({
-			id: "sr-r1",
-			kind: "data",
-			label: "Seq 1",
-			sublabel: "仅单独重传",
-			seqIndex: 1,
-			progress: (localFrame - 235) / 55,
-			status: "retransmit",
-		});
-	}
-	// Individual ACK 1
-	if (localFrame >= 305 && localFrame < 355) {
-		packets.push({
-			id: "sr-a1",
-			kind: "ack",
-			label: "ACK 1",
-			sublabel: "补齐确认",
-			seqIndex: 1,
-			progress: (localFrame - 305) / 50,
-			status: "sr-ack",
-		});
-	}
+		senderStates[0] = "acked";
+		senderStates[2] = "acked";
+		senderStates[3] = "acked";
 
-	const deliverToast =
-		localFrame >= 290 && localFrame < 360
-			? {
-					text: "✓ 帧 1 到达！与缓存 2, 3 合并交付上层，接收窗直滑至 [4..7]",
-					opacity:
-						fadeProgress(localFrame, 290, 10) *
-						interpolate(localFrame, [340, 360], [1, 0], {
-							extrapolateLeft: "clamp",
-							extrapolateRight: "clamp",
-						}),
-				}
-			: null;
+		if (isExplain) {
+			senderBase = 1;
+			senderStates[1] = "inflight";
+			senderStates[4] = "ready";
+			focusSenderSlots = [1, 2, 3];
+		} else if (isAnimate) {
+			const done = beat2Progress > 0.75;
+			senderBase = done ? smoothRange(beat2Progress, 0.75, 1, 1, 4) : 1;
+			senderStates[1] = done ? "acked" : "inflight";
+			senderStates[4] = "ready";
+			if (done) {
+				senderStates[5] = "ready";
+				senderStates[6] = "ready";
+				senderStates[7] = "ready";
+			}
+			packets.push({
+				id: "sr-a1",
+				kind: "ack",
+				label: "ACK 1",
+				sublabel: "单帧确认",
+				seqIndex: 1,
+				progress: beat2Progress,
+				status: "sr-ack",
+			});
+		} else {
+			senderBase = 4;
+			senderStates[1] = "acked";
+			senderStates[4] = "ready";
+			senderStates[5] = "ready";
+			senderStates[6] = "ready";
+			senderStates[7] = "ready";
+		}
 
-	let bannerText = "发送端连发 0, 1, 2, 3；接收窗口 W_R = 4 支持乱序缓存";
-	let bannerColor: string = C.sky;
-	let bannerBg: string = C.skyBg;
-	if (localFrame >= 355) {
-		bannerText = "收到 ACK 1：1,2,3 均已确认，发送窗口直接滑至 [4..7]";
-		bannerColor = C.emerald;
-		bannerBg = C.emeraldBg;
-	} else if (localFrame >= 290) {
-		bannerText = "帧 1 补齐！接收端将 1,2,3 打包交付并发送 ACK 1";
-		bannerColor = C.emerald;
-		bannerBg = C.emeraldBg;
-	} else if (localFrame >= 235) {
-		bannerText = "选择重传：仅重发丢失的帧 1（2,3 已确认无需重传！）";
-		bannerColor = C.amber;
-		bannerBg = C.amberBg;
-	} else if (localFrame >= 105) {
-		bannerText = "帧 2,3 落入接收窗：标记为「乱序缓存」并单独回复 ACK 2/3";
-		bannerColor = C.amber;
-		bannerBg = C.amberBg;
-	} else if (localFrame >= 62) {
-		bannerText = "帧 1 丢失 (×)，但接收端 W_R=4 可继续收下 2, 3";
-		bannerColor = C.rose;
-		bannerBg = C.roseBg;
+		telemetryLeft = `SR · 单帧 ACK 1 返回 → base 跨过 2, 3 连跳至 ${isSummary ? 4 : 1}`;
+		statusChip = {
+			text: "W_T + W_R ≤ 2ⁿ ⇒ W_max = 2ⁿ⁻¹ (= 4)",
+			color: C.emeraldDark,
+			bg: C.emeraldBg,
+		};
 	}
-
-	const timerInfo =
-		localFrame >= 105 && localFrame < 240
-			? {
-					label: "Timer[1] (独立计时)",
-					progress: interpolate(localFrame, [105, 205], [0.15, 1], {
-						extrapolateLeft: "clamp",
-						extrapolateRight: "clamp",
-					}),
-					expired: localFrame >= 205,
-					color: C.emerald,
-				}
-			: null;
-
-	const events = [
-		{
-			t: 10,
-			tag: "发送",
-			text: "连发 0, 1, 2, 3；帧 0 交付，帧 1 信道丢失",
-			color: C.sky,
-		},
-		{
-			t: 105,
-			tag: "缓存",
-			text: "帧 2, 3 落入 W_R=4 → 存入缓存并逐帧回 ACK 2, 3",
-			color: C.amber,
-		},
-		{
-			t: 155,
-			tag: "停表",
-			text: "发送端收到 ACK 2/3 → 标记已确认、停止 T2/T3",
-			color: C.emerald,
-		},
-		{
-			t: 205,
-			tag: "单传",
-			text: "仅 T1 超时 → 发送端只单独重传帧 1（零冗余）",
-			color: C.amber,
-		},
-		{
-			t: 290,
-			tag: "合并",
-			text: "帧 1 到达 → 1,2,3 合并交付，双端窗口滑至 4..7",
-			color: C.emerald,
-		},
-	];
-
-	const activeIdx = events.reduce(
-		(acc, ev, idx) => (localFrame >= ev.t ? idx : acc),
-		0,
-	);
 
 	return (
-		<div style={{ display: "flex", gap: 16, height: "100%" }}>
-			{/* LEFT: SR DUAL-LANE */}
-			<div style={{ flex: "1 1 0%", minWidth: 0 }}>
+		<div style={{ display: "flex", gap: 14, height: "100%", minHeight: 0 }}>
+			<div style={{ flex: 1, minWidth: 0, height: "100%" }}>
 				<DualLaneStage
+					frame={frame}
 					protocolTag="SR (W_T = 4, W_R = 4)"
 					protocolColor={C.emerald}
 					protocolBg={C.emeraldBg}
 					senderBase={senderBase}
-					senderSize={4}
+					senderSize={senderSize}
 					receiverBase={receiverBase}
-					receiverSize={4}
+					receiverSize={receiverSize}
 					senderStates={senderStates}
 					receiverStates={receiverStates}
 					packets={packets}
-					channelBanner={{
-						text: bannerText,
-						color: bannerColor,
-						bg: bannerBg,
-					}}
+					focusSenderSlots={focusSenderSlots}
+					focusReceiverSlots={focusReceiverSlots}
+					focusColor={C.amber}
+					telemetryLeft={telemetryLeft}
 					timerInfo={timerInfo}
-					deliverToast={deliverToast}
+					statusChip={statusChip}
 				/>
 			</div>
-
-			{/* RIGHT: LIVE SR STATE & FORMULAS */}
-			<div
-				style={{
-					width: 400,
-					flexShrink: 0,
-					display: "flex",
-					flexDirection: "column",
-					gap: 11,
-				}}
-			>
-				{/* Live SR Trace */}
-				<div
-					style={{
-						background: C.card,
-						border: `1.5px solid ${C.border}`,
-						borderRadius: 12,
-						padding: "11px 13px",
-						flex: 1,
-						display: "flex",
-						flexDirection: "column",
-					}}
-				>
-					<SectionHeader
-						title="SR 实时状态追踪"
-						subtitle={`W_T=4 · W_R=4 · Base=${Math.round(senderBase)}`}
-						accent={C.emerald}
-					/>
-					<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-						{events.map((ev, idx) => {
-							const reached = localFrame >= ev.t;
-							const isCurrent = idx === activeIdx;
-							const borderCol: string = isCurrent ? ev.color : C.border;
-							const bgCol: string = isCurrent ? "#FFFFFF" : C.cardAlt;
-							return (
-								<div
-									key={ev.tag}
-									style={{
-										display: "flex",
-										alignItems: "center",
-										gap: 8,
-										padding: "6px 9px",
-										borderRadius: 8,
-										background: bgCol,
-										border: `1.5px solid ${borderCol}`,
-										opacity: reached ? 1 : 0.35,
-									}}
-								>
-									<span
-										style={{
-											fontSize: 10,
-											fontWeight: 800,
-											color: "#FFFFFF",
-											background: reached ? ev.color : C.textMuted,
-											padding: "2px 6px",
-											borderRadius: 5,
-											flexShrink: 0,
-										}}
-									>
-										{ev.tag}
-									</span>
-									<span
-										style={{
-											fontSize: 11.5,
-											fontWeight: isCurrent ? 700 : 600,
-											color: isCurrent ? C.textPrimary : C.textSecondary,
-											lineHeight: 1.35,
-										}}
-									>
-										{ev.text}
-									</span>
-								</div>
-							);
-						})}
-					</div>
-				</div>
-
-				{/* Highlighted SR Formula */}
-				<FormulaPanel activeProtocol="sr" />
-			</div>
+			<RightSidebar
+				title="SR 实时状态追踪"
+				subtitle="W_R=4 · 单帧重传"
+				accent={C.emerald}
+				steps={CH03_STEPS}
+				beat={beat}
+				activeProtocol="sr"
+			/>
 		</div>
 	);
 };
 
 // ============================================================================
-// CHAPTER 4: 三协议窗口公式与 408 考点对比 (1140..1440 -> localFrame 0..300)
+// 11. CHAPTER 04: 三协议对比与 408 窗口上限公式 — 720 FRAMES (4 STEPS × 180f)
 // ============================================================================
-const Chapter04Summary: React.FC<{ localFrame: number }> = ({ localFrame }) => {
+const CH04_STEPS: TeachingStepInfo[] = [
+	{
+		stepTag: "考点 1/4",
+		title: "408 核心必背：三大协议窗口大小上限公式",
+		explainText:
+			"第 1 点：给出序号位宽 n 时，停等恒为 1/1，GBN 发送窗最大 2ⁿ - 1（减 1），SR 最大 2ⁿ⁻¹（对半）！",
+		animateText:
+			"重点对照：请聚焦对比表前 3 行（发送窗口 W_T、接收窗口 W_R、n=3 具体上限），牢记“GBN 减 1、SR 对半”。",
+		summaryText:
+			"✓ 结论：若题目问最小序号位数 n，直接套用 GBN: 2ⁿ ≥ W_T + 1；SR: 2ⁿ ≥ W_T + W_R（常取 2W）。",
+		shortSummary: "窗口上限：GBN 减 1，SR 对半",
+		badgeLabel: "窗口",
+		badgeColor: C.indigoDark,
+		badgeBg: C.indigoBg,
+	},
+	{
+		stepTag: "考点 2/4",
+		title: "确认机制、乱序处理与超时重传对比",
+		explainText:
+			"第 2 点：GBN 靠累计确认 + 整窗重传（省接收缓存），SR 靠逐帧确认 + 乱序缓存 + 单帧重传（省重传带宽）。",
+		animateText:
+			"重点对照：请查看对比表第 4–7 行：GBN 仅 1 个定时器、无接收缓存；SR 每帧独立计时、必须逐帧 ACK。",
+		summaryText:
+			"✓ 结论：408 判断题高频陷阱——SR 没有累计确认！收到乱序帧必须发该帧的独立 ACK。",
+		shortSummary: "累计确认 vs 逐帧确认 + 乱序缓存",
+		badgeLabel: "机制",
+		badgeColor: C.roseDark,
+		badgeBg: C.roseBg,
+	},
+	{
+		stepTag: "考点 3/4",
+		title: "信道利用率 U 与有效吞吐率计算公式",
+		explainText:
+			"第 3 点：408 大题与计算题必考信道利用率 U = (W · T_d) / (T_d + RTT)，其中 T_d = L/R，RTT = 2T_p。",
+		animateText:
+			"重点对照：请看右上角公式卡片！当 W·T_d ≥ T_d + RTT 时，发送方可不间断发帧，此时利用率封顶 U = 100%。",
+		summaryText:
+			"✓ 结论：算完 U 一定要检查是否超过 1（必须取 min(1, ...)），有效吞吐率 = U × 链路带宽 R。",
+		shortSummary: "U = min(1, W·T_d / (T_d + RTT))",
+		badgeLabel: "利用率",
+		badgeColor: C.skyDark,
+		badgeBg: C.skyBg,
+	},
+	{
+		stepTag: "考点 4/4",
+		title: "408 历年真题三大高频避坑总结",
+		explainText:
+			"第 4 点：最后盘点 408 考场最易丢分的三个陷阱：序号空间冲突、最大窗口误算、利用率漏写上限。",
+		animateText:
+			"重点对照：请看右下角三大避坑卡，逐条核对 GBN/SR 新旧帧混淆条件与 ACK 编号含义。",
+		summaryText:
+			"✓ 结论：掌握“停等 1/1、GBN 减 1 整窗传、SR 对半单帧传、U ≤ 1”，408 滑动窗口题稳拿满分！",
+		shortSummary: "三大真题避坑口诀一站收官",
+		badgeLabel: "避坑",
+		badgeColor: C.amberDark,
+		badgeBg: C.amberBg,
+	},
+];
+
+const Chapter04Summary: React.FC<{
+	localFrame: number;
+	beat: BeatState;
+}> = ({ localFrame, beat }) => {
+	const { stepIdx } = beat;
+
 	const rows = [
 		{
 			dim: "发送窗口 W_T",
-			sw: "W_T = 1",
+			sw: "1",
 			gbn: "1 ≤ W_T ≤ 2ⁿ - 1",
-			sr: "W_T ≤ 2ⁿ⁻¹ (与 W_R 等大)",
+			sr: "1 ≤ W_T ≤ 2ⁿ⁻¹",
+			group: 0,
 		},
 		{
 			dim: "接收窗口 W_R",
-			sw: "W_R = 1",
-			gbn: "W_R = 1 (恒为 1)",
+			sw: "1",
+			gbn: "恒为 1",
 			sr: "W_R ≤ W_T 且 W_T+W_R ≤ 2ⁿ",
+			group: 0,
 		},
 		{
-			dim: "n=3 最大窗口",
-			sw: "W_T = 1, W_R = 1",
-			gbn: "W_T = 7, W_R = 1",
-			sr: "W_T = 4, W_R = 4",
+			dim: "n=3 时最大窗口",
+			sw: "1 / 1",
+			gbn: "W_T=7, W_R=1",
+			sr: "W_T=4, W_R=4",
+			group: 0,
 		},
 		{
-			dim: "确认机制",
+			dim: "确认方式",
 			sw: "逐帧确认",
 			gbn: "累计确认 (ACK k)",
-			sr: "逐帧独立确认 (无累计)",
+			sr: "逐帧确认（无累计 ACK）",
+			group: 1,
 		},
 		{
-			dim: "乱序帧处理",
-			sw: "无乱序",
-			gbn: "直接丢弃 + 重发旧 ACK",
-			sr: "缓存乱序帧 + 单独 ACK",
+			dim: "乱序到达处理",
+			sw: "无乱序问题",
+			gbn: "直接丢弃，重发旧 ACK",
+			sr: "先缓存，齐后合并交付",
+			group: 1,
 		},
 		{
-			dim: "超时重传",
-			sw: "重传当前帧",
-			gbn: "整窗回退重传 base..next-1",
-			sr: "仅单独重传超时那一帧",
+			dim: "超时重传范围",
+			sw: "重传当前 1 帧",
+			gbn: "回退重传 base 起全部帧",
+			sr: "仅重传超时的单个帧",
+			group: 1,
 		},
 		{
 			dim: "定时器数量",
 			sw: "1 个",
-			gbn: "1 个 (最早未确认帧)",
-			sr: "W_T 个 (每帧独立计时)",
+			gbn: "1 个（仅最老未确认帧）",
+			sr: "每帧独立计时器（最多 W_T 个）",
+			group: 1,
 		},
 	];
 
 	const traps = [
 		{
-			num: "考点 1",
-			title: "统一约束公式 W_T + W_R ≤ 2ⁿ",
-			desc: "GBN 因 W_R=1 代入即得 W_T ≤ 2ⁿ-1；SR 因 W_R ≤ W_T 代入即得 W_max = 2ⁿ⁻¹。",
-			color: C.indigo,
-			bg: C.indigoBg,
+			num: "坑 1",
+			title: "GBN 窗口不能取 2ⁿ（必须 ≤ 2ⁿ - 1）",
+			desc: "若 n=3 取 W_T=8，连发 0..7 后 ACK 7 丢失导致重传 0..7，接收方无法分辨这是新帧 0 还是旧帧 0。",
+			color: C.rose,
+			bg: C.roseBg,
 		},
 		{
-			num: "考点 2",
-			title: "为什么 SR 要求 W_R ≤ W_T？",
-			desc: "发送端最多同时发 W_T 帧，接收窗口大于 W_T 多出的槽位永远收不到新帧，纯属浪费。",
+			num: "坑 2",
+			title: "SR 要求 W_T + W_R ≤ 2ⁿ 且 W_R ≤ W_T",
+			desc: "接收窗口大于发送窗口无意义；对称最大值为 W_T = W_R = 2ⁿ⁻¹，否则新旧窗口重叠导致误收。",
 			color: C.emerald,
 			bg: C.emeraldBg,
 		},
 		{
-			num: "考点 3",
-			title: "信道利用率上限与确认帧时延",
-			desc: "U = (W·T_d)/(T_d+RTT) ≤ 1；若题目给出 ACK 发送时延 T_ack，分母须加 T_ack。",
+			num: "坑 3",
+			title: "信道利用率 U 最大不超过 100%",
+			desc: "当 W·T_d ≥ T_d + RTT 时，发送端连续发帧无停顿，此时 U = 1，切勿算出大于 1 的错误答案！",
 			color: C.amber,
 			bg: C.amberBg,
 		},
 	];
 
+	const highlightUtil = stepIdx === 2;
+	const highlightTraps = stepIdx === 3;
+
 	return (
-		<div style={{ display: "flex", gap: 16, height: "100%" }}>
+		<div style={{ display: "flex", gap: 14, height: "100%", minHeight: 0 }}>
 			{/* LEFT: 3-PROTOCOL COMPARISON MATRIX */}
-			<div
-				style={{
-					flex: "1 1 0%",
-					minWidth: 0,
-					background: C.card,
-					border: `1.5px solid ${C.border}`,
-					borderRadius: 14,
-					padding: "14px 16px",
-					display: "flex",
-					flexDirection: "column",
-				}}
-			>
-				<SectionHeader
-					title="停等 vs GBN vs SR 核心特性对比"
-					subtitle="408 计算机网络必考汇总"
-					accent={C.amber}
-				/>
-
-				<div
-					style={{
-						flex: 1,
-						background: "#FFFFFF",
-						border: `1.5px solid ${C.border}`,
-						borderRadius: 11,
-						overflow: "hidden",
-						display: "flex",
-						flexDirection: "column",
-					}}
-				>
-					{/* Table Header */}
-					<div
-						style={{
-							display: "grid",
-							gridTemplateColumns: "118px 1fr 1.25fr 1.35fr",
-							background: C.cardAlt,
-							borderBottom: `1.5px solid ${C.border}`,
-							padding: "10px 12px",
-							fontSize: 12,
-							fontWeight: 800,
-							color: C.textPrimary,
-						}}
-					>
-						<div>对比维度</div>
-						<div style={{ color: C.indigo }}>停等 (Stop-and-Wait)</div>
-						<div style={{ color: C.rose }}>回退 N 帧 (GBN)</div>
-						<div style={{ color: C.emerald }}>选择重传 (SR)</div>
-					</div>
-
-					{/* Table Rows */}
-					<div
-						style={{
-							flex: 1,
-							display: "flex",
-							flexDirection: "column",
-							justifyContent: "space-between",
-						}}
-					>
-						{rows.map((r, idx) => {
-							const op = fadeProgress(localFrame, 10 + idx * 14, 16);
-							const rowBg: string = idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
-							return (
-								<div
-									key={r.dim}
-									style={{
-										display: "grid",
-										gridTemplateColumns: "118px 1fr 1.25fr 1.35fr",
-										alignItems: "center",
-										padding: "10px 12px",
-										background: rowBg,
-										borderBottom:
-											idx < rows.length - 1 ? `1px solid ${C.border}` : "none",
-										opacity: op,
-										transform: `translateY(${(1 - op) * 8}px)`,
-										fontSize: 12,
-									}}
-								>
-									<div style={{ fontWeight: 800, color: C.textPrimary }}>
-										{r.dim}
-									</div>
-									<div
-										style={{
-											fontFamily: idx <= 2 ? FONT_MONO : FONT_SANS,
-											fontWeight: 700,
-											color: C.textSecondary,
-										}}
-									>
-										{r.sw}
-									</div>
-									<div
-										style={{
-											fontFamily: idx <= 2 ? FONT_MONO : FONT_SANS,
-											fontWeight: 700,
-											color: C.rose,
-										}}
-									>
-										{r.gbn}
-									</div>
-									<div
-										style={{
-											fontFamily: idx <= 2 ? FONT_MONO : FONT_SANS,
-											fontWeight: 700,
-											color: C.emerald,
-										}}
-									>
-										{r.sr}
-									</div>
-								</div>
-							);
-						})}
-					</div>
-				</div>
-			</div>
-
-			{/* RIGHT: CHANNEL UTILIZATION + 408 TRAPS */}
-			<div
-				style={{
-					width: 410,
-					flexShrink: 0,
-					display: "flex",
-					flexDirection: "column",
-					gap: 12,
-				}}
-			>
-				{/* Channel Utilization Formula Box */}
+			<div style={{ flex: 1, minWidth: 0, height: "100%" }}>
 				<div
 					style={{
 						background: C.card,
 						border: `1.5px solid ${C.border}`,
+						borderRadius: 13,
+						padding: "11px 14px",
+						height: "100%",
+						boxSizing: "border-box",
+						display: "flex",
+						flexDirection: "column",
+						overflow: "hidden",
+					}}
+				>
+					<SectionHeader
+						title="停等 · GBN · SR 核心考点全景对比"
+						subtitle="408 计网必考表格"
+						accent={C.amber}
+					/>
+
+					<div
+						style={{
+							flex: 1,
+							minHeight: 0,
+							background: "#FFFFFF",
+							border: `1.5px solid ${C.border}`,
+							borderRadius: 10,
+							overflow: "hidden",
+							display: "flex",
+							flexDirection: "column",
+						}}
+					>
+						{/* Table Header */}
+						<div
+							style={{
+								display: "grid",
+								gridTemplateColumns: "124px 0.85fr 1.25fr 1.45fr",
+								background: C.cardAlt,
+								borderBottom: `1.5px solid ${C.borderStrong}`,
+								padding: "9px 12px",
+								fontSize: 12,
+								fontWeight: 800,
+								color: C.textPrimary,
+								flexShrink: 0,
+							}}
+						>
+							<div>对比维度</div>
+							<div style={{ color: C.indigoDark }}>停等协议</div>
+							<div style={{ color: C.roseDark }}>GBN 回退 N 帧</div>
+							<div style={{ color: C.emeraldDark }}>SR 选择重传</div>
+						</div>
+
+						{/* Table Rows */}
+						<div
+							style={{
+								flex: 1,
+								display: "flex",
+								flexDirection: "column",
+								justifyContent: "space-between",
+							}}
+						>
+							{rows.map((r, idx) => {
+								const op = fadeProgress(localFrame, 6 + idx * 8, 14);
+								const isGroupFocused =
+									(stepIdx === 0 && r.group === 0) ||
+									(stepIdx === 1 && r.group === 1);
+								const rowBg: string = isGroupFocused
+									? C.amberSoft
+									: idx % 2 === 1
+										? "#F8FAFC"
+										: "#FFFFFF";
+								return (
+									<div
+										key={r.dim}
+										style={{
+											display: "grid",
+											gridTemplateColumns: "124px 0.85fr 1.25fr 1.45fr",
+											alignItems: "center",
+											padding: "8px 12px",
+											flex: 1,
+											background: rowBg,
+											borderLeft: isGroupFocused
+												? `4px solid ${C.amber}`
+												: "4px solid transparent",
+											borderBottom:
+												idx < rows.length - 1
+													? `1px solid ${C.border}`
+													: "none",
+											opacity: op,
+											fontSize: 11.8,
+										}}
+									>
+										<div style={{ fontWeight: 800, color: C.textPrimary }}>
+											{r.dim}
+										</div>
+										<div
+											style={{
+												fontFamily: idx <= 2 ? FONT_MONO : FONT_SANS,
+												fontWeight: 700,
+												color: C.textSecondary,
+											}}
+										>
+											{r.sw}
+										</div>
+										<div
+											style={{
+												fontFamily: idx <= 2 ? FONT_MONO : FONT_SANS,
+												fontWeight: 700,
+												color: C.roseDark,
+											}}
+										>
+											{r.gbn}
+										</div>
+										<div
+											style={{
+												fontFamily: idx <= 2 ? FONT_MONO : FONT_SANS,
+												fontWeight: 700,
+												color: C.emeraldDark,
+											}}
+										>
+											{r.sr}
+										</div>
+									</div>
+								);
+							})}
+						</div>
+					</div>
+				</div>
+			</div>
+
+			{/* RIGHT: CHANNEL UTILIZATION + 408 TRAPS (CLEANLY FITTED ABOVE FOOTER) */}
+			<div
+				style={{
+					width: 404,
+					flexShrink: 0,
+					height: "100%",
+					display: "flex",
+					flexDirection: "column",
+					gap: 10,
+					minHeight: 0,
+					overflow: "hidden",
+				}}
+			>
+				{/* Channel Utilization Formula Card */}
+				<div
+					style={{
+						background: highlightUtil ? C.skySoft : C.card,
+						border: `1.6px solid ${highlightUtil ? C.sky : C.border}`,
 						borderRadius: 12,
-						padding: "12px 14px",
-						opacity: fadeProgress(localFrame, 25, 18),
+						padding: "10px 12px",
+						flexShrink: 0,
 					}}
 				>
 					<SectionHeader
@@ -2381,22 +3099,22 @@ const Chapter04Summary: React.FC<{ localFrame: number }> = ({ localFrame }) => {
 						style={{
 							background: C.skyBg,
 							border: `1.5px solid ${C.sky}`,
-							borderRadius: 9,
-							padding: "9px 12px",
+							borderRadius: 8,
+							padding: "8px 10px",
 							textAlign: "center",
 							fontFamily: FONT_MONO,
 							fontSize: 13.5,
 							fontWeight: 800,
-							color: C.sky,
+							color: C.skyDark,
 						}}
 					>
-						U = min(1,  (W · T_d) / (T_d + RTT))
+						U = min(1, (W · T_d) / (T_d + RTT))
 					</div>
 					<div
 						style={{
 							display: "flex",
 							justifyContent: "space-between",
-							marginTop: 8,
+							marginTop: 7,
 							fontSize: 11,
 							fontWeight: 700,
 							fontFamily: FONT_MONO,
@@ -2409,47 +3127,58 @@ const Chapter04Summary: React.FC<{ localFrame: number }> = ({ localFrame }) => {
 					</div>
 				</div>
 
-				{/* 408 Pitfalls */}
+				{/* 408 Pitfalls Card */}
 				<div
 					style={{
-						background: C.card,
-						border: `1.5px solid ${C.border}`,
+						background: highlightTraps ? C.amberSoft : C.card,
+						border: `1.6px solid ${highlightTraps ? C.amber : C.border}`,
 						borderRadius: 12,
-						padding: "12px 14px",
+						padding: "10px 12px",
 						flex: 1,
+						minHeight: 0,
 						display: "flex",
 						flexDirection: "column",
-						gap: 8,
+						overflow: "hidden",
 					}}
 				>
 					<SectionHeader title="408 历年高频避坑" accent={C.amber} />
-					{traps.map((tr, idx) => {
-						const op = fadeProgress(localFrame, 70 + idx * 24, 18);
-						return (
+					<div
+						style={{
+							display: "flex",
+							flexDirection: "column",
+							gap: 7,
+							flex: 1,
+							justifyContent: "space-between",
+						}}
+					>
+						{traps.map((tr) => (
 							<div
 								key={tr.num}
 								style={{
 									background: "#FFFFFF",
-									border: `1.5px solid ${tr.color}55`,
+									border: `1.4px solid ${tr.color}55`,
 									borderLeft: `4px solid ${tr.color}`,
-									borderRadius: 9,
-									padding: "8px 10px",
-									opacity: op,
-									transform: `translateX(${(1 - op) * 10}px)`,
+									borderRadius: 8,
+									padding: "7px 10px",
 								}}
 							>
 								<div
 									style={{
 										display: "flex",
 										alignItems: "center",
-										gap: 7,
-										marginBottom: 3,
+										gap: 6,
+										marginBottom: 2,
 									}}
 								>
-									<Badge text={tr.num} color={tr.color} bg={tr.bg} fontSize={10} />
+									<Badge
+										text={tr.num}
+										color={tr.color}
+										bg={tr.bg}
+										fontSize={10}
+									/>
 									<span
 										style={{
-											fontSize: 12,
+											fontSize: 11.6,
 											fontWeight: 800,
 											color: C.textPrimary,
 										}}
@@ -2459,17 +3188,17 @@ const Chapter04Summary: React.FC<{ localFrame: number }> = ({ localFrame }) => {
 								</div>
 								<div
 									style={{
-										fontSize: 11.2,
+										fontSize: 10.8,
 										fontWeight: 600,
 										color: C.textSecondary,
-										lineHeight: 1.4,
+										lineHeight: 1.35,
 									}}
 								>
 									{tr.desc}
 								</div>
 							</div>
-						);
-					})}
+						))}
+					</div>
 				</div>
 			</div>
 		</div>
@@ -2477,14 +3206,14 @@ const Chapter04Summary: React.FC<{ localFrame: number }> = ({ localFrame }) => {
 };
 
 // ============================================================================
-// MAIN COMPOSITION
+// 12. MAIN COMPOSITION (1280 × 720 · 3600 FRAMES = 120.0s @ 30fps)
 // ============================================================================
 export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 	lessonTitle = "408 计算机网络 · 滑动窗口协议（停等 / GBN / SR）",
 }) => {
 	const frame = useCurrentFrame();
 
-	// Determine active chapter
+	// Resolve active chapter
 	let chapterIdx = 0;
 	for (let i = 0; i < CHAPTERS.length; i++) {
 		const ch = CHAPTERS[i];
@@ -2501,6 +3230,12 @@ export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 	const localFrame = Math.max(0, frame - chapter.frame);
 	const stageFade = fadeProgress(localFrame, 0, 12);
 
+	// Compute 3-beat state for the active chapter (every step is 180 frames = 6.0s!)
+	const stepLists = [CH01_STEPS, CH02_STEPS, CH03_STEPS, CH04_STEPS];
+	const activeSteps = stepLists[chapterIdx];
+	const beat = computeBeatState(localFrame, activeSteps.length, 180);
+	const activeStep = activeSteps[beat.stepIdx];
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -2512,11 +3247,11 @@ export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 				overflow: "hidden",
 			}}
 		>
-			{/* BAND 1: TOP HEADER BAR (56px) */}
+			{/* BAND 1: TOP HEADER BAR (48px) */}
 			<div
 				style={{
-					height: 56,
-					padding: "0 24px",
+					height: 48,
+					padding: "0 20px",
 					borderBottom: `1.5px solid ${C.border}`,
 					background: C.card,
 					display: "flex",
@@ -2526,11 +3261,11 @@ export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 					boxSizing: "border-box",
 				}}
 			>
-				<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-					<Badge text="408 计网" color={C.indigo} bg={C.indigoBg} fontSize={12} />
+				<div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+					<Badge text="408 计网" color={C.indigo} bg={C.indigoBg} fontSize={11.5} />
 					<span
 						style={{
-							fontSize: 16.5,
+							fontSize: 15.5,
 							fontWeight: 900,
 							color: C.textPrimary,
 							letterSpacing: "-0.01em",
@@ -2559,29 +3294,30 @@ export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 							<div
 								key={ch.id}
 								style={{
-									padding: "4px 9px",
+									padding: "3px 9px",
 									borderRadius: 7,
 									border: `1.5px solid ${pillBorder}`,
 									background: pillBg,
 									color: pillColor,
-									fontSize: 11.5,
+									fontSize: 11,
 									fontWeight: 800,
-									fontFamily: FONT_MONO,
+									fontFamily: FONT_SANS,
+									whiteSpace: "nowrap",
 								}}
 							>
-								{ch.num}
+								{ch.shortLabel}
 							</div>
 						);
 					})}
 					<div
 						style={{
-							marginLeft: 8,
-							fontSize: 12,
+							marginLeft: 6,
+							fontSize: 11.5,
 							fontFamily: FONT_MONO,
 							fontWeight: 700,
 							color: C.textSecondary,
 							background: C.cardAlt,
-							padding: "4px 9px",
+							padding: "3px 9px",
 							borderRadius: 7,
 						}}
 					>
@@ -2590,96 +3326,47 @@ export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 				</div>
 			</div>
 
-			{/* BAND 2: DYNAMIC EXPLANATION & FORMULA CARD (72px) */}
-			<div
-				style={{
-					height: 72,
-					padding: "10px 24px 0 24px",
-					flexShrink: 0,
-					boxSizing: "border-box",
-				}}
-			>
-				<div
-					style={{
-						height: "100%",
-						background: C.card,
-						border: `1.5px solid ${C.border}`,
-						borderLeft: `4px solid ${chapter.accent}`,
-						borderRadius: 11,
-						padding: "0 16px",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						gap: 14,
-					}}
-				>
-					<div
-						style={{
-							display: "flex",
-							alignItems: "center",
-							gap: 10,
-							minWidth: 0,
-						}}
-					>
-						<Badge
-							text={chapter.label}
-							color={chapter.accent}
-							bg={chapter.accentBg}
-						/>
-						<span
-							style={{
-								fontSize: 12.2,
-								fontWeight: 600,
-								color: C.textSecondary,
-								whiteSpace: "nowrap",
-								overflow: "hidden",
-								textOverflow: "ellipsis",
-							}}
-						>
-							{chapter.description}
-						</span>
-					</div>
+			{/* BAND 2: TOP 3-BEAT TEACHING GUIDANCE CARD (74px) */}
+			<TeachingGuidanceCard
+				chapter={chapter}
+				step={activeStep}
+				beat={beat}
+			/>
 
-					<div
-						style={{
-							background: chapter.accentBg,
-							border: `1px solid ${chapter.accent}50`,
-							color: chapter.accent,
-							padding: "5px 11px",
-							borderRadius: 8,
-							fontFamily: FONT_MONO,
-							fontSize: 11.2,
-							fontWeight: 800,
-							whiteSpace: "nowrap",
-							flexShrink: 0,
-						}}
-					>
-						{chapter.formula}
-					</div>
-				</div>
-			</div>
-
-			{/* BAND 3: DUAL-VIEW MAIN STAGE (flex: 1, ~548px) */}
+			{/* BAND 3: MAIN STAGE (558px total; 10px top + 14px bottom breathing room above footer) */}
 			<div
 				style={{
 					flex: 1,
-					padding: "12px 24px",
+					padding: "10px 20px 14px 20px",
 					opacity: stageFade,
 					boxSizing: "border-box",
 					minHeight: 0,
+					overflow: "hidden",
 				}}
 			>
-				{chapterIdx === 0 && <Chapter01Basics localFrame={localFrame} />}
-				{chapterIdx === 1 && <Chapter02Gbn localFrame={localFrame} />}
-				{chapterIdx === 2 && <Chapter03Sr localFrame={localFrame} />}
-				{chapterIdx === 3 && <Chapter04Summary localFrame={localFrame} />}
+				{chapterIdx === 0 && (
+					<Chapter01StopAndWait
+						frame={frame}
+						localFrame={localFrame}
+						beat={beat}
+					/>
+				)}
+				{chapterIdx === 1 && (
+					<Chapter02Gbn frame={frame} localFrame={localFrame} beat={beat} />
+				)}
+				{chapterIdx === 2 && (
+					<Chapter03Sr frame={frame} localFrame={localFrame} beat={beat} />
+				)}
+				{chapterIdx === 3 && (
+					<Chapter04Summary localFrame={localFrame} beat={beat} />
+				)}
 			</div>
 
-			{/* BAND 4: BOTTOM 408 MNEMONIC FOOTER (44px) */}
+			{/* BAND 4: BOTTOM 408 MNEMONIC FOOTER (40px) */}
 			<div
 				style={{
-					height: 44,
-					padding: "0 24px",
+					height: 40,
+					padding: "0 20px",
 					borderTop: `1.5px solid ${C.border}`,
 					background: C.card,
 					display: "flex",
@@ -2689,13 +3376,28 @@ export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 					boxSizing: "border-box",
 				}}
 			>
-				<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-					<Badge text="408 考点助记" color={chapter.accent} bg={chapter.accentBg} />
+				<div
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: 9,
+						minWidth: 0,
+					}}
+				>
+					<Badge
+						text="408 考点助记"
+						color={chapter.accent}
+						bg={chapter.accentBg}
+						fontSize={10.5}
+					/>
 					<span
 						style={{
-							fontSize: 12.2,
+							fontSize: 11.8,
 							fontWeight: 700,
 							color: C.textPrimary,
+							whiteSpace: "nowrap",
+							overflow: "hidden",
+							textOverflow: "ellipsis",
 						}}
 					>
 						{chapter.mnemonic}
@@ -2703,11 +3405,13 @@ export const CnSlidingWindowLesson: React.FC<CnSlidingWindowLessonProps> = ({
 				</div>
 				<span
 					style={{
-						fontSize: 12,
+						fontSize: 11.2,
 						fontWeight: 700,
 						fontFamily: FONT_MONO,
 						color: C.textMuted,
 						whiteSpace: "nowrap",
+						marginLeft: 12,
+						flexShrink: 0,
 					}}
 				>
 					Aqua Blog · 408 GBN vs SR Sliding Window

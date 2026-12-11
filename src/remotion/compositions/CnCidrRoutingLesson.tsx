@@ -449,26 +449,17 @@ const CidrBitGrid: React.FC<{
 									{oct.dec}
 								</span>
 							</div>
-							<div style={{ display: "flex", gap: 4 }}>
+							<div style={{ display: "flex", alignItems: "flex-end", paddingTop: 2 }}>
 								{oct.bits.split("").map((bit, bIdx) => {
 									const globalBit = oct.startBit + bIdx;
 									const isNet = globalBit <= preset.prefix;
 									const isBoundary = globalBit === preset.prefix;
-									let bg: string = isNet ? THEME.indigoBg : THEME.skyBg;
-									let fg: string = isNet ? THEME.indigo : THEME.sky;
-									let bd: string = isNet ? THEME.indigoBorder : THEME.skyBorder;
-									if (isBoundary) {
-										bd = THEME.indigo;
-									}
+									const fg: string = isNet ? THEME.indigo : THEME.muted;
 									return (
 										<div
 											key={bIdx}
 											style={{
 												flex: 1,
-												height: 36,
-												borderRadius: 6,
-												background: bg,
-												border: `${isBoundary ? 2 : 1.2}px solid ${bd}`,
 												display: "flex",
 												flexDirection: "column",
 												alignItems: "center",
@@ -478,10 +469,20 @@ const CidrBitGrid: React.FC<{
 										>
 											<span
 												style={{
+													width: "100%",
+													textAlign: "center",
 													fontFamily: FONT_MONO,
-													fontSize: 14,
+													fontSize: 17,
 													fontWeight: 800,
+													lineHeight: 1.25,
 													color: fg,
+													paddingBottom: 3,
+													borderBottom: isNet
+														? `2.5px solid ${THEME.indigo}`
+														: `1.5px solid ${THEME.border}`,
+													borderRight: isBoundary
+														? `2px solid ${THEME.indigo}`
+														: "none",
 												}}
 											>
 												{bit}
@@ -491,8 +492,8 @@ const CidrBitGrid: React.FC<{
 													fontFamily: FONT_MONO,
 													fontSize: 8.5,
 													fontWeight: 700,
-													color: THEME.muted,
-													marginTop: -2,
+													color: isNet ? THEME.muted : THEME.subtle,
+													marginTop: 3,
 												}}
 											>
 												{128 >> bIdx}
@@ -1389,7 +1390,7 @@ const RouteAggregationVisualizer: React.FC<{
 				>
 					<span>待聚合网络号</span>
 					<span style={{ textAlign: "center" }}>前 16 位 (相同)</span>
-					<div style={{ display: "flex", gap: 5 }}>
+					<div style={{ display: "flex" }}>
 						{[17, 18, 19, 20, 21, 22, 23, 24].map((bNum, i) => (
 							<div
 								key={bNum}
@@ -1451,52 +1452,52 @@ const RouteAggregationVisualizer: React.FC<{
 							{aggCase.fixedPrefix}
 						</span>
 
-						<div style={{ display: "flex", gap: 5, position: "relative" }}>
+						<div style={{ display: "flex", alignItems: "center", position: "relative" }}>
 							{entry.bits.split("").map((bit, bIdx) => {
 								const isCommon = bIdx < aggCase.commonInOctet;
+								const isCommonEnd =
+									aggCase.commonInOctet > 0 &&
+									bIdx === aggCase.commonInOctet - 1;
 								const isDivergeFirst = bIdx === aggCase.commonInOctet;
 								const isScanned = bIdx <= scanBit;
 
-								let bg: string = THEME.surface;
-								let fg: string = THEME.text;
-								let bd: string = THEME.border;
+								let fg: string = THEME.subtle;
+								let underline: string = "2px solid transparent";
 
 								if (isScanned) {
 									if (isCommon) {
-										bg = THEME.emeraldBg;
 										fg = THEME.emerald;
-										bd = THEME.emeraldBorder;
+										underline = `2.5px solid ${THEME.emerald}`;
 									} else if (isDivergeFirst) {
-										bg = THEME.roseBg;
 										fg = THEME.rose;
-										bd = THEME.rose;
+										underline = `2px dashed ${THEME.rose}`;
 									} else {
-										bg = THEME.amberBg;
-										fg = THEME.amber;
-										bd = THEME.amberBorder;
+										fg = THEME.muted;
+										underline = `1.5px solid ${THEME.border}`;
 									}
 								}
 
 								return (
-									<div
+									<span
 										key={bIdx}
 										style={{
 											flex: 1,
-											height: 32,
-											borderRadius: 6,
-											background: bg,
-											border: `1.5px solid ${bd}`,
-											display: "flex",
-											alignItems: "center",
-											justifyContent: "center",
+											textAlign: "center",
+											paddingBottom: 3,
 											fontFamily: FONT_MONO,
-											fontSize: 14,
+											fontSize: 17,
 											fontWeight: 800,
+											lineHeight: 1.25,
 											color: fg,
+											borderBottom: underline,
+											borderRight:
+												isScanned && isCommonEnd
+													? `2px solid ${THEME.emerald}`
+													: "none",
 										}}
 									>
 										{bit}
-									</div>
+									</span>
 								);
 							})}
 						</div>
@@ -1637,52 +1638,54 @@ const LpmRoutingScanner: React.FC<{
 					</span>
 				</div>
 
-				{/* 4th octet binary tiles: 135 = 10000111 */}
-				<div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+				{/* 4th octet bare binary digits: 135 = 10000111 */}
+				<div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
 					<span
 						style={{
 							fontFamily: FONT_MONO,
-							fontSize: 11,
+							fontSize: 11.5,
 							fontWeight: 700,
 							color: THEME.muted,
-							marginRight: 4,
 						}}
 					>
 						末字节 135 =
 					</span>
-					{LPM_DEST_BIN.split("").map((b, i) => {
-						const isBit25 = i === 0;
-						const isBit26 = i === 1;
-						let bg: string = THEME.surface;
-						let fg: string = THEME.ink;
-						let bd: string = THEME.border;
-						if (isBit25 || isBit26) {
-							bg = THEME.indigoBg;
-							fg = THEME.indigo;
-							bd = THEME.indigoBorder;
-						}
-						return (
-							<div
-								key={i}
-								style={{
-									width: 24,
-									height: 26,
-									borderRadius: 5,
-									background: bg,
-									border: `1.2px solid ${bd}`,
-									display: "flex",
-									alignItems: "center",
-									justifyContent: "center",
-									fontFamily: FONT_MONO,
-									fontSize: 12.5,
-									fontWeight: 800,
-									color: fg,
-								}}
-							>
-								{b}
-							</div>
-						);
-					})}
+					<span
+						style={{
+							display: "inline-flex",
+							alignItems: "baseline",
+							fontFamily: FONT_MONO,
+							fontSize: 16.5,
+							fontWeight: 800,
+							lineHeight: 1.2,
+						}}
+					>
+						{LPM_DEST_BIN.split("").map((b, i) => {
+							const isPrefixBit = i === 0 || i === 1;
+							const isBoundary = i === 1;
+							return (
+								<span
+									key={i}
+									style={{
+										width: 14,
+										textAlign: "center",
+										color: isPrefixBit ? THEME.indigo : THEME.muted,
+										paddingBottom: 2,
+										borderBottom: isPrefixBit
+											? `2.5px solid ${THEME.indigo}`
+											: `1.5px solid ${THEME.border}`,
+										borderRight: isBoundary
+											? `2px solid ${THEME.indigo}`
+											: "none",
+										marginRight: isBoundary ? 4 : 0,
+										paddingRight: isBoundary ? 3 : 0,
+									}}
+								>
+									{b}
+								</span>
+							);
+						})}
+					</span>
 				</div>
 			</div>
 
@@ -1783,37 +1786,45 @@ const LpmRoutingScanner: React.FC<{
 									</span>
 								</div>
 
-								{/* 4th octet bit pattern */}
-								<div style={{ display: "flex", gap: 2 }}>
+								{/* 4th octet bare bit pattern */}
+								<div style={{ display: "inline-flex", alignItems: "baseline" }}>
 									{entry.bitPattern.split("").map((ch, bIdx) => {
 										const destBit = LPM_DEST_BIN[bIdx];
 										const isWild = ch === "*";
 										const bitMatch = !isWild && ch === destBit;
 										const bitFail = !isWild && ch !== destBit;
-										let bg: string = THEME.surface;
+										const nextIsWild =
+											!isWild &&
+											(bIdx === entry.bitPattern.length - 1 ||
+												entry.bitPattern[bIdx + 1] === "*");
 										let fg: string = THEME.subtle;
+										let underline: string = "2px solid transparent";
 										if (isRevealed && bitMatch) {
-											bg = THEME.emeraldBg;
 											fg = THEME.emerald;
+											underline = `2px solid ${THEME.emerald}`;
 										} else if (isRevealed && bitFail) {
-											bg = THEME.roseBg;
 											fg = THEME.rose;
+											underline = `2px solid ${THEME.rose}`;
 										}
 										return (
 											<span
 												key={bIdx}
 												style={{
-													width: 12,
-													height: 18,
-													borderRadius: 3,
-													background: bg,
+													width: 11.5,
+													textAlign: "center",
 													color: fg,
 													fontFamily: FONT_MONO,
-													fontSize: 10,
+													fontSize: 12.5,
 													fontWeight: 800,
-													display: "inline-flex",
-													alignItems: "center",
-													justifyContent: "center",
+													lineHeight: 1.2,
+													paddingBottom: 2,
+													borderBottom: underline,
+													borderRight:
+														isRevealed && nextIsWild
+															? `1.5px solid ${bitFail ? THEME.rose : THEME.emerald}`
+															: "none",
+													marginRight: nextIsWild ? 2 : 0,
+													paddingRight: nextIsWild ? 1 : 0,
 												}}
 											>
 												{ch}
