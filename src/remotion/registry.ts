@@ -792,6 +792,31 @@ export const REMOTION_REGISTRY = {
 		],
 		loader: () => import("./compositions/DsRadixSortLesson"),
 	},
+	"math-matrix-multiplication": {
+		id: "math-matrix-multiplication",
+		title: "考研线代 矩阵乘法的实质（逐元素 · 按行 · 按列 · 外积叠加）",
+		subtitle: "3×3 方阵与 (3×2)×(2×4) 非方阵双案例全动画精讲（含中文配音）：彻底打通线性组合与秩 1 外积视角",
+		badge: "考研线性代数",
+		stageBg: "#F8FAFC",
+		stageAccent: "#8B7CF6",
+		durationInFrames: 5760,
+		fps: 30,
+		width: 1920,
+		height: 1080,
+		chapters: [
+			{ label: "01 课程引入", frame: 0, description: "三阶矩阵乘法的四种核心视角总览" },
+			{ label: "02 逐元素点积", frame: 340, description: "传统行×列内积视角计算 c_ij" },
+			{ label: "03 按行组合（首行）", frame: 710, description: "C 的第 1 行是 B 各行的线性组合" },
+			{ label: "04 按行组合（2/3行）", frame: 1220, description: "推广至第 2、3 行与左乘行变换本质" },
+			{ label: "05 非方阵按行组合", frame: 1750, description: "(3×2)×(2×4) 非方阵按行线性组合演示" },
+			{ label: "06 按列线性组合", frame: 2420, description: "C 的每一列是 A 各列的线性组合" },
+			{ label: "07 非方阵按列组合", frame: 3230, description: "(3×2)×(2×4) 非方阵按列线性组合演示" },
+			{ label: "08 列×行外积叠加", frame: 3810, description: "AB = Σ(A 第 k 列 × B 第 k 行) 秩 1 矩阵之和" },
+			{ label: "09 非方阵外积叠加", frame: 4570, description: "(3×2)×(2×4) 两个秩 1 矩阵叠加还原 C" },
+			{ label: "10 四大视角总结", frame: 5180, description: "四种视角等价关系与线性代数解题思路总览" },
+		],
+		loader: () => import("./compositions/MathMatrixMultiplicationLesson"),
+	},
 } satisfies Record<string, RemotionRegistryEntry<any>>;
 
 export type RemotionCompositionId = keyof typeof REMOTION_REGISTRY;
