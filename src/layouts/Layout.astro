@@ -154,6 +154,99 @@ const bannerOffset =
 
 	</head>
 	<body class=" min-h-screen transition " class:list={[{"lg:is-home": isHomePage, "enable-banner": enableBanner}]}>
+		<script is:inline>
+			(() => {
+				const KEY = "aqua-sky-transition";
+				let raw = null;
+				try {
+					raw = window.sessionStorage.getItem(KEY);
+				} catch {
+					return;
+				}
+				if (!raw) return;
+				let payload = null;
+				try {
+					payload = JSON.parse(raw);
+				} catch {
+					payload = null;
+				}
+				try {
+					window.sessionStorage.removeItem(KEY);
+				} catch {
+					// Ignore storage removal errors.
+				}
+				if (!payload || typeof payload.ts !== "number" || Date.now() - payload.ts > 8000) {
+					return;
+				}
+
+				const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+				const veilBg = typeof payload.veilBg === "string" ? payload.veilBg : "#fbf6ea";
+				const veilGlow = typeof payload.veilGlow === "string" ? payload.veilGlow : "#ffe7b3";
+				const inkColor = typeof payload.inkColor === "string" ? payload.inkColor : "#263340";
+
+				const veil = document.createElement("div");
+				veil.id = "aqua-sky-arrival-veil";
+				veil.setAttribute("aria-hidden", "true");
+				veil.style.position = "fixed";
+				veil.style.inset = "0";
+				veil.style.zIndex = "9999";
+				veil.style.pointerEvents = "none";
+				veil.style.display = "flex";
+				veil.style.alignItems = "center";
+				veil.style.justifyContent = "center";
+				veil.style.opacity = "1";
+				veil.style.background = `radial-gradient(circle at 50% 48%, ${veilGlow} 0%, ${veilBg} 82%)`;
+				veil.style.transition = reduced
+					? "opacity 180ms ease-out"
+					: "opacity 620ms cubic-bezier(0.22, 1, 0.36, 1)";
+
+				const loaderWrap = document.createElement("div");
+				const animOuter = reduced
+					? ""
+					: '<animateTransform attributeName="transform" type="rotate" from="0 28 28" to="360 28 28" dur="3.4s" repeatCount="indefinite"/>';
+				const animInner = reduced
+					? ""
+					: '<animateTransform attributeName="transform" type="rotate" from="360 28 28" to="0 28 28" dur="2.3s" repeatCount="indefinite"/>';
+				const animStar = reduced
+					? ""
+					: '<animate attributeName="opacity" values="0.58;1;0.58" dur="1.8s" repeatCount="indefinite"/>';
+				loaderWrap.innerHTML = `<svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true" style="overflow:visible"><g opacity="0.45"><circle cx="28" cy="28" r="24" stroke="${inkColor}" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="46 105"/>${animOuter}</g><g opacity="0.78"><circle cx="28" cy="28" r="17" stroke="${inkColor}" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="28 79"/><circle cx="28" cy="11" r="1.8" fill="${inkColor}"/>${animInner}</g><path d="M28 17 L30.8 25.2 L39 28 L30.8 30.8 L28 39 L25.2 30.8 L17 28 L25.2 25.2 Z" fill="${inkColor}" opacity="0.88">${animStar}</path></svg>`;
+				veil.appendChild(loaderWrap);
+
+				document.body.prepend(veil);
+
+				const reveal = () => {
+					const mainGrid = document.getElementById("main-grid");
+					if (mainGrid && !reduced) {
+						mainGrid.style.transform = "translateY(12px)";
+						mainGrid.style.transition = "transform 560ms cubic-bezier(0.22, 1, 0.36, 1)";
+					}
+					window.requestAnimationFrame(() => {
+						window.requestAnimationFrame(() => {
+							window.setTimeout(() => {
+								veil.style.opacity = "0";
+								if (mainGrid && !reduced) {
+									mainGrid.style.transform = "translateY(0)";
+								}
+							}, 70);
+						});
+					});
+					window.setTimeout(() => {
+						veil.remove();
+						if (mainGrid && !reduced) {
+							mainGrid.style.transform = "";
+							mainGrid.style.transition = "";
+						}
+					}, reduced ? 280 : 720);
+				};
+
+				if (document.readyState === "loading") {
+					document.addEventListener("DOMContentLoaded", reveal, { once: true });
+				} else {
+					reveal();
+				}
+			})();
+		</script>
 		<ConfigCarrier></ConfigCarrier>
 		<slot />
 

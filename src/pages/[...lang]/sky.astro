@@ -1,0 +1,216 @@
+---
+import SkyWorldExperience from "@components/sky/SkyWorldExperience";
+import type { SkyWorldData } from "@components/sky/types";
+import { i18n } from "@i18n/translation";
+import {
+	getAllTagList,
+	getSortedBlogPostsList,
+	getSortedDocsPostsList,
+} from "@utils/content-utils";
+import { getLangPaths } from "@utils/i18n-utils";
+import { getPostUrlBySlug, url } from "@utils/url-utils";
+import {
+	friendsConfig,
+	musicConfig,
+	profileConfig,
+	siteConfig,
+} from "@/config";
+import { HomeKey } from "@/i18n/partials/home/keys";
+
+export function getStaticPaths() {
+	return getLangPaths();
+}
+
+const lang = Astro.currentLocale || siteConfig.lang;
+const langPrefix = lang && lang !== siteConfig.lang ? `/${lang}` : "";
+
+const [blogPosts, docsPosts, allTags] = await Promise.all([
+	getSortedBlogPostsList(lang),
+	getSortedDocsPostsList(lang),
+	getAllTagList(lang),
+]);
+
+const stripHtml = (input: string) =>
+	input
+		.replace(/<[^>]*>/g, "")
+		.replace(/\s+/g, " ")
+		.trim();
+
+const splitLang = (str: string): [string, string] => {
+	const idx = str.indexOf("(");
+	if (idx === -1) return [str, ""];
+	return [
+		str.substring(0, idx).trim(),
+		str.substring(idx + 1, str.length - 1).trim(),
+	];
+};
+
+const formatDate = (value: Date) => {
+	const y = value.getFullYear();
+	const m = String(value.getMonth() + 1).padStart(2, "0");
+	const d = String(value.getDate()).padStart(2, "0");
+	return `${y}-${m}-${d}`;
+};
+
+const worldData: SkyWorldData = {
+	lang,
+	siteTitle: siteConfig.title,
+	profileName: profileConfig.name,
+	avatar: profileConfig.avatar || "/favicon.png",
+	bio: profileConfig.bio || "星屑を集めて、自分だけの夜空を照らす。",
+	subtitle: i18n(HomeKey.subtitle, lang),
+	aboutDescription: stripHtml(i18n(HomeKey.description, lang)),
+	aboutDescription2: stripHtml(i18n(HomeKey.description2, lang)),
+	classicHomeUrl: url(`${langPrefix}/`),
+	musicSrc: musicConfig.tracks[0]?.src || "",
+	musicTitle: musicConfig.tracks[0]?.title || "Already Free (Exultation)",
+	portals: [
+		{
+			id: "blog",
+			title: "博客",
+			subtitle: "光影随笔",
+			poeticNote:
+				"每一篇文章都是一盏落在云野草间的蜡烛，记录前端工艺、设计灵感与生活碎片。",
+			href: url(`${langPrefix}/blog/`),
+			ctaLabel: "进入博客",
+			accentHex: "#f4b96b",
+			secondaryHex: "#ffe6b3",
+			angleRad: -0.76,
+			runeType: "lantern",
+		},
+		{
+			id: "docs",
+			title: "文档",
+			subtitle: "星图典籍",
+			poeticNote:
+				"整理成册的架构笔记与实践手册，像先祖遗留的碑文一样指引前行的方向。",
+			href: url(`${langPrefix}/docs/intro/`),
+			ctaLabel: "查阅文档",
+			accentHex: "#7fc9e8",
+			secondaryHex: "#c9eeff",
+			angleRad: -0.38,
+			runeType: "prism",
+		},
+		{
+			id: "archive",
+			title: "归档",
+			subtitle: "时光年轮",
+			poeticNote:
+				"沿着星盘回望所有写下的篇章、标签与季节，拾起每一段走过的微光。",
+			href: url(`${langPrefix}/archive/`),
+			ctaLabel: "翻阅时光归档",
+			accentHex: "#a7d49b",
+			secondaryHex: "#e1f4c7",
+			angleRad: 0.0,
+			runeType: "ring",
+		},
+		{
+			id: "friends",
+			title: "友链",
+			subtitle: "星火同行",
+			poeticNote:
+				"在辽阔的云海里点亮彼此的灯火，遇见同样热爱创造与分享的旅人。",
+			href: url(`${langPrefix}/friends/`),
+			ctaLabel: "拜访星火友链",
+			accentHex: "#f0a2b8",
+			secondaryHex: "#ffdbe5",
+			angleRad: 0.38,
+			runeType: "stars",
+		},
+		{
+			id: "about",
+			title: "关于",
+			subtitle: "旅人志",
+			poeticNote: "前端设计工程师与多语种探索者，在代码与语言之间收集星屑。",
+			href: url(`${langPrefix}/about/`),
+			ctaLabel: "了解旅人志",
+			accentHex: "#b8a8f5",
+			secondaryHex: "#e4dcff",
+			angleRad: 0.76,
+			runeType: "compass",
+		},
+	],
+	latestPosts: blogPosts.slice(0, 4).map((post) => ({
+		title: post.data.title,
+		date: formatDate(new Date(post.data.published)),
+		description: post.data.description || "",
+		category: post.data.category || undefined,
+		url: getPostUrlBySlug(post.slug, lang),
+	})),
+	docHighlights: docsPosts.slice(0, 4).map((doc) => ({
+		title: doc.data.title,
+		description: doc.data.description || "",
+		url: getPostUrlBySlug(doc.slug, lang),
+	})),
+	friends: friendsConfig.slice(0, 5).map((friend) => ({
+		name: friend.name,
+		avatar: friend.avatar,
+		url: friend.links[0]?.link || "#",
+		tag: friend.links.map((l: { name: string }) => l.name).join(" · "),
+	})),
+	stats: {
+		blogCount: blogPosts.length,
+		docsCount: docsPosts.length,
+		tagCount: allTags.length,
+	},
+	techStack: [
+		"React",
+		"Vue.js",
+		"TypeScript",
+		"Astro",
+		"Tailwind CSS",
+		"Kotlin",
+		"Flutter",
+		"Rust",
+	],
+	languages: [
+		{
+			badge: "中",
+			label: splitLang(i18n(HomeKey.native, lang))[0],
+			level: splitLang(i18n(HomeKey.native, lang))[1],
+		},
+		{
+			badge: "あ",
+			label: splitLang(i18n(HomeKey.japanese, lang))[0],
+			level: splitLang(i18n(HomeKey.japanese, lang))[1],
+		},
+		{
+			badge: "한",
+			label: splitLang(i18n(HomeKey.korean, lang))[0],
+			level: splitLang(i18n(HomeKey.korean, lang))[1],
+		},
+		{
+			badge: "En",
+			label: splitLang(i18n(HomeKey.english, lang))[0],
+			level: splitLang(i18n(HomeKey.english, lang))[1],
+		},
+	],
+};
+
+const pageTitle = `云端遇境 · ${siteConfig.title}`;
+const pageDescription =
+	profileConfig.bio || "光遇治愈系风格的 3D 世界主页，自由漫游云海与星门。";
+---
+
+<!DOCTYPE html>
+<html lang={lang.replace("_", "-")} style="margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #dcebfa;">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+		/>
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
+		<link rel="icon" href={url("/favicon.png")} />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Marcellus&family=Noto+Serif+SC:wght@400;600&family=Nunito+Sans:wght@400;600;700&display=swap"
+			rel="stylesheet"
+		/>
+	</head>
+	<body style="margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #dcebfa;">
+		<SkyWorldExperience client:only="react" data={worldData} />
+	</body>
+</html>
